@@ -103,6 +103,17 @@ npm run dev
 
 5. Abra o navegador em `http://localhost:5173` (ou na porta indicada no terminal).
 
+Outros comandos:
+
+```bash
+npm test         # testes automatizados
+npm run lint     # verificação do código
+npm run build    # gera a versão final em dist/
+npm run deploy   # publica a pasta dist/ no GitHub Pages (rode o build antes)
+```
+
+Requer Node.js 22.12 ou mais recente.
+
 ## Observações
 
 - Este projeto foi produzido como trabalho escolar e tem finalidade pedagógica.

@@ -19,6 +19,7 @@ export default defineConfig({
       "@simulations": resolve(__dirname, "./src/simulations"),
       "@frames": resolve(__dirname, "./src/components/frames"),
       "@utils": resolve(__dirname, "./src/components/utils"),
+      "@sprites": resolve(__dirname, "./src/components/sprites"),
     },
   },
 });

@@ -8,8 +8,6 @@
     "strict": true,
     "skipLibCheck": true,
 
-    "baseUrl": ".",
-    "ignoreDeprecations": "6.0",
     "paths": {
       "@pages/*": ["./src/pages/*"],
       "@mru/*": ["./src/simulations/mru/*"],
@@ -20,6 +18,7 @@
       "@assets/*": ["./src/assets/*"],
       "@frames/*": ["./src/components/frames/*"],
       "@utils/*": ["./src/components/utils/*"],
+      "@sprites/*": ["./src/components/sprites/*"]
     },
 
     "moduleResolution": "bundler",
@@ -34,5 +33,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // TODO: remover quando a Queda Livre for reativada
+  "exclude": ["src/simulations/ql", "src/components/frames/QLSimFrame.tsx"]
 }

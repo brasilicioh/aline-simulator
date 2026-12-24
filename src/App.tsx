@@ -4,7 +4,7 @@ import { MainPage } from "@pages/MainPage";
 
 import { MRUSimulator } from "@mru/MRUSimulator";
 import { MUVSimulator } from "@muv/MUVSimulator";
-import { QLSimulator } from "@ql/QLSimulator";
+// import { QLSimulator } from "@ql/QLSimulator";
 
 export default function App() {
   return (

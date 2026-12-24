@@ -62,7 +62,8 @@ export function SliderControl({
           min={min}
           max={max}
           step={step}
-          value={showValue}
+          value={value}
+          disabled={disabled}
           onChange={(e) => {
             onChange(Number(e.target.value));
           }}
@@ -77,6 +78,7 @@ export function SliderControl({
               type="number"
               inputMode="numeric"
               value={showValue}
+              disabled={disabled}
               onBlur={handleInput}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -85,10 +87,13 @@ export function SliderControl({
                 }
               }}
               onChange={(e) => {
-                const raw = Number(e.target.value);
+                const text = e.target.value;
+                setShowValue(text);
 
-                const newValue = Math.min(max, Math.max(min, raw));
-                onChange(newValue);
+                // campo vazio ou só com "-": espera o resto do número
+                if (text === "") return;
+
+                onChange(Math.min(max, Math.max(min, Number(text))));
               }}
               className="px-2 py-1 rounded w-20"
             />

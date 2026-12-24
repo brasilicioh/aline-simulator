@@ -1,7 +1,9 @@
 import { PositionTimeChart } from "@charts/PositionTimeChart";
 import { SpeedTimeChart } from "@charts/SpeedTimeChart";
 import { useNavigate } from "react-router-dom";
-import aline from "@assets/aline.png";
+
+import { AlineSprite } from "@sprites/AlineSprite";
+import { getFacing, getRunFrame } from "@sprites/motion";
 
 import { SliderControl } from "../utils/SliderControl";
 
@@ -35,7 +37,7 @@ interface SimProps {
 
   //referencepoints to animate the image and div
   screenRef: RefObject<HTMLDivElement | null>;
-  imageRef: RefObject<HTMLImageElement | null>;
+  imageRef: RefObject<HTMLDivElement | null>;
 
   //animation section
   startAnimation?: () => void;
@@ -92,25 +94,28 @@ export default function SimFrame({
   const totalDistance = finalPosition - startPosition;
   const zoom = 300 / (1 + Math.log10(totalDistance + 8));
   const disabledInputs: boolean = moveType !== "start";
+  const isRunning = moveType === "moving" || moveType === "paused";
 
   return (
     <div className="w-full h-screen max-h-screen bg-[#0D1117] overflow-x-hidden">
-      <div className="grid grid-cols-1 grid-rows-10 h-full">
-        <div className="row-span-5 flex flex-col justify-center items-center">
+      <div className="flex flex-col lg:grid lg:grid-cols-1 lg:grid-rows-10 lg:h-full">
+        <div className="row-span-5 flex flex-col justify-center items-center h-72 shrink-0 lg:h-auto">
           <div className="h-[90%] w-[95%] border-black border-4 border-bs-gray-600 border-s-gray-600 flex items-center justify-center relative">
             {/* <h3 className="text-white bg-blue-800 size-full">AlineSim$~ Connection Terminated ▋</h3> */}
             <div
               ref={screenRef}
               className="bg-[url('@assets/landscape.jpeg')] bg-cover bg-center size-full bg-repeat-x"
               style={{
-                backgroundSize: `${zoom.toString()}%`,
+                backgroundSize: `max(${zoom.toString()}%, 40rem)`,
               }}
             >
-              <img
-                ref={imageRef}
-                src={aline}
-                className="absolute rounded-full left-0 top-1/2 w-24 select-none"
-              />
+              <div ref={imageRef} className="absolute left-0 top-1/2">
+                <AlineSprite
+                  pose={isRunning ? "run" : "idle"}
+                  frame={getRunFrame(speed, acceleration, timePassing)}
+                  facing={getFacing(speed, acceleration, timePassing)}
+                />
+              </div>
               <div className="absolute bottom-0 left-0 right-0 flex justify-between">
                 <p className="text-white bg-blue-800 px-2">
                   Início ({startPosition}m)
@@ -171,15 +176,15 @@ export default function SimFrame({
                   Fim ({finalPosition}m)
                 </p>
               </div>
-              <p className="absolute -translate-x-1/2 left-1/2 bg-blue-800 text-white">
-                Tempo passado: {timePassing.toFixed(3)}
+              <p className="absolute -translate-x-1/2 left-1/2 bg-blue-800 text-white whitespace-nowrap">
+                Tempo passado: {timePassing.toFixed(3)} s
               </p>
             </div>
           </div>
         </div>
 
         <div className="row-span-5 flex justify-center">
-          <div className="grid grid-cols-3 gap-1 h-full w-[95%] py-1">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-1 h-full w-[95%] py-1">
             <div className="bg-black border-2 border-white rounded-xl p-2 text-white flex flex-col gap-2 w-full">
               <div className="text-center">
                 <h2 className="font-semibold text-sm">
@@ -224,7 +229,7 @@ export default function SimFrame({
               <hr />
 
               <SliderControl
-                label="Posição (m)"
+                label="Posição da Aline (m)"
                 value={initialPosition}
                 onChange={setInitialPosition}
                 min={-50}
@@ -236,7 +241,7 @@ export default function SimFrame({
               <hr />
 
               <SliderControl
-                label="Distância Inicial (m)"
+                label="Início da pista (m)"
                 value={startPosition}
                 onChange={setStartPosition}
                 min={-50}
@@ -248,7 +253,7 @@ export default function SimFrame({
               <hr />
 
               <SliderControl
-                label="Distância Final (m)"
+                label="Fim da pista (m)"
                 value={finalPosition}
                 onChange={setFinalPosition}
                 min={0}
@@ -258,7 +263,7 @@ export default function SimFrame({
               />
             </div>
 
-            <div className="bg-black flex flex-col rounded-xl justify-center gap-3 items-center border-white border-2 text-white">
+            <div className="bg-black flex flex-col rounded-xl py-3 lg:py-0 justify-center gap-3 items-center border-white border-2 text-white">
               {/* <button className="bg-blue-900 p-2 sm:p-3 rounded-4xl">
                 <MdOutlineReplay className="size-6 sm:size-8"/>
               </button>
@@ -268,7 +273,7 @@ export default function SimFrame({
               <button className="bg-blue-900 p-2 sm:p-3 rounded-4xl">
                 <RxExit className="size-6 sm:size-8"/>
               </button> */}
-              {!isMUV && <p>Tempo passado: {timePassing.toFixed(3)}</p>}
+              {!isMUV && <p>Tempo passado: {timePassing.toFixed(3)} s</p>}
               {moveType === "start" && !isMUV && (
                 <button
                   className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl w-[80%] cursor-pointer hover:bg-[#48484883]"

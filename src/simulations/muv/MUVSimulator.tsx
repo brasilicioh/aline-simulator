@@ -23,7 +23,7 @@ export function MUVSimulator() {
   const [moveType, setMoveType] = useState<MoveStatus>("start");
   const [timePassing, setTimePassing] = useState<number>(0);
 
-  const imageRef = useRef<HTMLImageElement>(null);
+  const imageRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
 

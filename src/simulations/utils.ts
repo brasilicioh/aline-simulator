@@ -36,7 +36,7 @@ export function validateObjectPosition(
 }
 
 type RenderPositionProps = {
-  image: HTMLImageElement | null;
+  image: HTMLElement | null;
   positionInMeters: number;
   startPosition: number;
   finalPosition: number;

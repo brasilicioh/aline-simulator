@@ -44,7 +44,7 @@ export function MRUSimulator() {
 
   // referências usadas para, respectivamente:
   // informações do corpo; delimitação da "pista de movimento"; progresso (0-1) de movimentação até o fim
-  const imageRef = useRef<HTMLImageElement>(null);
+  const imageRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
 

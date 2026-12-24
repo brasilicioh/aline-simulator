@@ -29,7 +29,7 @@ export function Credits() {
         </button>
       </h1>
 
-      <div className="grid grid-cols-3 gap-5">
+      <div className="flex flex-wrap justify-center gap-5 pb-5 md:grid md:grid-cols-3">
         <div className="flex flex-col relative justify-center items-center border-4 border-gray-600">
           <img src={kai} alt="" className="w-60 h-60" />
           <p className="text-center w-60 absolute bottom-0 bg-black text-white">
@@ -48,7 +48,7 @@ export function Credits() {
             Alien: Guilherme
           </p>
         </div>
-        <div className="col-span-3 gap-5 flex justify-center">
+        <div className="col-span-3 gap-5 flex flex-wrap justify-center">
           <div className="flex flex-col relative justify-center items-center border-4 border-gray-600">
             <img src={bra} alt="" className="w-60 h-60" />
             <p className="text-center w-60 absolute bottom-0 bg-black text-white">

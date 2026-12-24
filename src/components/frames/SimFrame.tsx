@@ -56,6 +56,9 @@ interface SimProps {
   maxSpeed?: number | undefined;
   minSpeed?: number | undefined;
 
+  // motivo que impede a simulação de iniciar (vazio quando está tudo certo)
+  error?: string;
+
   // frame settings
   isMUV?: boolean;
 }
@@ -88,12 +91,19 @@ export default function SimFrame({
   minSpeed,
   duration,
 
+  error = "",
+
   isMUV,
 }: SimProps) {
   const navigate = useNavigate();
   const totalDistance = finalPosition - startPosition;
   const zoom = 300 / (1 + Math.log10(totalDistance + 8));
   const disabledInputs: boolean = moveType !== "start";
+  // sem duração válida (ex.: velocidade zero), o gráfico usa um eixo de 1 s
+  const chartTime =
+    Number.isFinite(duration) && duration > 0
+      ? Math.max(duration, timePassing)
+      : 1;
   const isRunning = moveType === "moving" || moveType === "paused";
 
   return (
@@ -274,9 +284,18 @@ export default function SimFrame({
                 <RxExit className="size-6 sm:size-8"/>
               </button> */}
               {!isMUV && <p>Tempo passado: {timePassing.toFixed(3)} s</p>}
+              {moveType === "start" && !isMUV && error && (
+                <p
+                  role="alert"
+                  className="w-[80%] rounded-xl border border-amber-400 px-3 py-2 text-center text-sm text-amber-300"
+                >
+                  {error}
+                </p>
+              )}
               {moveType === "start" && !isMUV && (
                 <button
-                  className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl w-[80%] cursor-pointer hover:bg-[#48484883]"
+                  className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl w-[80%] cursor-pointer hover:bg-[#48484883] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#484848]"
+                  disabled={error !== ""}
                   onClick={startAnimation}
                 >
                   <FaPlay className="size-6 sm:size-8 col-start-1" />
@@ -344,7 +363,7 @@ export default function SimFrame({
               {isMUV && (
                 <SpeedTimeChart
                   data={velocityGraphData || [{ time: 0, speed: 0 }]}
-                  maxTime={Math.max(duration, timePassing)}
+                  maxTime={chartTime}
                   maxSpeed={maxSpeed || 0}
                   minSpeed={minSpeed || 0}
                 />
@@ -354,7 +373,7 @@ export default function SimFrame({
             <div className="bg-black rounded-xl flex items-center justify-center border-white border-2 text-white items">
               <PositionTimeChart
                 data={graphData}
-                maxTime={Math.max(duration, timePassing)}
+                maxTime={chartTime}
                 minDistance={startPosition}
                 maxDistance={finalPosition}
               />

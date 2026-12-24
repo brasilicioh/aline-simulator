@@ -17,6 +17,15 @@ export function metersToPixels(
   return (positionInMeters - startPosition) * pixelsPerMeter;
 }
 
+// mantém a posição dentro da pista
+export function clampToTrack(
+  position: number,
+  startPosition: number,
+  finalPosition: number,
+) {
+  return Math.min(finalPosition, Math.max(startPosition, position));
+}
+
 export function validateTrack(startPosition: number, finalPosition: number) {
   if (startPosition >= finalPosition)
     return "Posição inicial deve ser menor que final";
@@ -51,6 +60,12 @@ export function renderPosition({
   trackWidth,
 }: RenderPositionProps) {
   if (!image) return;
+  // pista inválida: não há escala possível, Aline espera no início
+  if (startPosition >= finalPosition) {
+    image.style.transform = "translateX(0px)";
+    return;
+  }
+
   const pixelsPerMeter = getPixelsPerMeter(
     startPosition,
     finalPosition,
@@ -58,7 +73,7 @@ export function renderPosition({
     image.offsetWidth,
   );
   const positionPx = metersToPixels(
-    positionInMeters,
+    clampToTrack(positionInMeters, startPosition, finalPosition),
     startPosition,
     pixelsPerMeter,
   );
@@ -80,13 +95,12 @@ export function verifyValues({
   initialPosition,
   distanceToTravel,
 }: VerifyMRUProps) {
-  if (speed === 0) return "Velocidade não pode ser zero";
+  if (speed === 0) return "A velocidade não pode ser zero: Aline não sairia do lugar.";
   if (startPosition >= finalPosition)
-    return "Posição inicial deve ser menor que final";
-  if (startPosition > initialPosition)
-    return `Aline deve estar no mínimo em ${startPosition.toString()}`;
-  if (finalPosition < initialPosition)
-    return `Aline deve estar no máximo em ${finalPosition.toString()}`;
-  if (distanceToTravel === 0) return "Aline já está no destino.";
+    return "O início da pista deve ser menor que o fim.";
+  if (startPosition > initialPosition || finalPosition < initialPosition)
+    return `Aline deve estar dentro da pista, entre ${startPosition.toString()} m e ${finalPosition.toString()} m.`;
+  if (distanceToTravel === 0)
+    return "Aline já está no destino. Mude a posição dela ou o sinal da velocidade.";
   return "";
 }

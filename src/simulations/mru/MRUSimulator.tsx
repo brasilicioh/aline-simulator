@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAnimation } from "@animation";
 import { useResize } from "@hooks/useResize";
@@ -11,8 +11,8 @@ import {
   resetMRUAnimation,
 } from "@mru/animate";
 
-import type { MoveStatus } from "@mru/../types";
-import { renderPosition, verifyValues } from "@mru/../utils";
+import type { MoveStatus } from "../types";
+import { getGraphTime, renderPosition, verifyValues } from "../utils";
 
 import SimFrame from "@frames/SimFrame";
 
@@ -30,17 +30,16 @@ export function MRUSimulator() {
   const [timePassing, setTimePassing] = useState<number>(0);
 
   // constantes usadas em cálculo, respectivamente:
-  // posição final "alvo"; distância a ser percorrida; a duração nesse perccurso
+  // posição final "alvo"; distância a ser percorrida; a duração nesse percurso
   const targetPosition = speed > 0 ? finalPosition : startPosition;
   const distanceToTravel = Math.abs(targetPosition - initialPosition);
   const duration = calculateMRUDuration(speed, distanceToTravel);
 
   // dados que montam o gráfico
-  const graphData = buildMRUGraphData(
-    speed,
-    initialPosition,
-    targetPosition,
-    timePassing,
+  const graphTime = getGraphTime(timePassing, moveType);
+  const graphData = useMemo(
+    () => buildMRUGraphData(speed, initialPosition, targetPosition, graphTime),
+    [speed, initialPosition, targetPosition, graphTime],
   );
 
   // referências usadas para, respectivamente:
@@ -69,7 +68,7 @@ export function MRUSimulator() {
     startPosition,
     finalPosition,
     initialPosition,
-    distanceToTravel,
+    duration,
   });
 
   // função utilitária que roda o movimento a partir de um progresso (0-1)
@@ -152,8 +151,6 @@ export function MRUSimulator() {
       <SimFrame
         speed={speed}
         setSpeed={setSpeed}
-        acceleration={0}
-        setAcceleration={setSpeed}
         startPosition={startPosition}
         setStartPosition={setStartPosition}
         initialPosition={initialPosition}

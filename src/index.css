@@ -6,7 +6,7 @@
     50% { opacity: 0; }
   }
 
-  /* respiração e piscada da Aline parada (3 quadros: 0%, 50% e 100%) */
+  /* respiração e piscada de Aline parada (3 quadros: 0%, 50% e 100%) */
   @keyframes aline-idle {
     0%, 45%, 95% { background-position-x: 0%; }
     20%, 70%, 86% { background-position-x: 50%; }

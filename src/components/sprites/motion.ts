@@ -4,7 +4,7 @@ export type Facing = "left" | "right";
 
 export const RUN_FRAMES = 8;
 
-// quadros por segundo com a Aline quase parada e quanto aumenta a cada m/s
+// quadros por segundo com Aline quase parada e quanto aumenta a cada m/s
 const BASE_FPS = 8;
 const FPS_PER_SPEED = 0.12;
 
@@ -23,7 +23,7 @@ export function getDistanceTravelled(
   return Math.abs(turn) + Math.abs(displacement(time) - turn);
 }
 
-// quanto mais rápida a Aline, mais rápido os quadros passam
+// quanto mais rápido Aline corre, mais rápido os quadros passam
 export function getRunFrame(speed: number, acceleration: number, time: number) {
   const distance = getDistanceTravelled(speed, acceleration, time);
   return Math.floor(BASE_FPS * time + FPS_PER_SPEED * distance) % RUN_FRAMES;

@@ -5,6 +5,7 @@ type SliderControlProps = {
   value: number;
   min?: number;
   max?: number;
+  inputMax?: number; // limite do campo de texto, se for maior que o da barra
   step?: number;
   onChange: (value: number) => void;
   disabled: boolean;
@@ -15,6 +16,7 @@ export function SliderControl({
   value,
   min = 0,
   max = 100,
+  inputMax = max,
   step = 1,
   onChange,
   disabled,
@@ -34,7 +36,7 @@ export function SliderControl({
       return;
     }
 
-    const inputNumber = Math.min(max, Math.max(min, num));
+    const inputNumber = Math.min(inputMax, Math.max(min, num));
 
     onChange(inputNumber);
     setShowValue(inputNumber.toString());
@@ -42,14 +44,18 @@ export function SliderControl({
 
   useEffect(() => {
     const setValue = () => {
-      setShowValue(value.toString());
+      // "2,50" e "2,5" são o mesmo número: não apaga o que está sendo digitado
+      setShowValue((current) =>
+        current !== "" && Number(current) === value
+          ? current
+          : value.toString(),
+      );
     };
 
     setValue();
   }, [value]);
 
   return (
-    // TODO: USAR UM TOOLTIP OU SEI LÁ
     <div title={disabled ? "Volte a animação para editar valores" : undefined}>
       <div
         className={
@@ -59,6 +65,7 @@ export function SliderControl({
       >
         <input
           type="range"
+          aria-label={label}
           min={min}
           max={max}
           step={step}
@@ -76,7 +83,12 @@ export function SliderControl({
           <div className="bg-zinc-700 rounded text-xs w-20 text-center">
             <input
               type="number"
-              inputMode="numeric"
+              aria-label={label}
+              // o teclado numérico do celular não tem o sinal de menos
+              inputMode={min < 0 ? undefined : "decimal"}
+              min={min}
+              max={inputMax}
+              step="any"
               value={showValue}
               disabled={disabled}
               onBlur={handleInput}
@@ -90,10 +102,11 @@ export function SliderControl({
                 const text = e.target.value;
                 setShowValue(text);
 
-                // campo vazio ou só com "-": espera o resto do número
-                if (text === "") return;
+                // número incompleto ou fora do limite: só é ajustado ao sair do campo
+                const number = Number(text);
+                if (text === "" || number < min || number > inputMax) return;
 
-                onChange(Math.min(max, Math.max(min, Number(text))));
+                onChange(number);
               }}
               className="px-2 py-1 rounded w-20"
             />

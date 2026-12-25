@@ -26,10 +26,13 @@ Simulador educativo de cinemática que permite calcular e visualizar movimentos 
 
 ## Funcionalidades
 
-- Cálculo de velocidade média e posição no MRU.
-- Cálculo de aceleração, velocidade e posição no MUV.
-- Cálculo do tempo de queda, velocidade e distância na Queda Livre com gravidade configurável.
-- Interface web leve construída com Vite + React + TypeScript.
+- **MRU:** posição em função do tempo, com velocidade constante nos dois sentidos.
+- **MUV:** posição e velocidade em função do tempo, inclusive quando Aline freia, para e volta.
+- **Queda Livre:** tempo de queda, altura e velocidade, com altura e gravidade configuráveis, dez astros prontos, da Lua ao Sol, e um espaço vazio para a gravidade personalizada. Com gravidade negativa, Aline sobe até sair da tela, e os números e os gráficos param no topo da cena.
+- Nas três simulações: animação em tempo real, valores do instante atual, gráficos com a função horária e botões de iniciar, pausar, continuar e reiniciar.
+- Aline pode ser arrastada com o mouse ou o dedo para mudar a posição inicial (MRU e MUV) ou a altura (Queda Livre).
+- As barras cobrem os valores mais comuns; os campos de texto aceitam números de até 1 milhão. A pista cresce sozinha para caber Aline.
+- Interface web leve, que funciona no computador e no celular.
 
 ## Fórmulas
 
@@ -57,7 +60,7 @@ Onde $V_0$ e $S_0$ são velocidade e posição iniciais, $a$ é a aceleração c
 
 ### Queda Livre
 
-Assumindo aceleração vertical constante igual a $g$ (positiva em módulo):
+Assumindo aceleração vertical constante igual a $g$ (positiva para baixo):
 
 - Altura/posição em função do tempo (partindo do repouso vertical inicial $V_{0y}=0$):
   $$H(t) = H_0 - \tfrac{1}{2}g\,t^2$$
@@ -65,15 +68,57 @@ Assumindo aceleração vertical constante igual a $g$ (positiva em módulo):
   $$t = \sqrt{\dfrac{2H}{g}}$$
 - Velocidade ao atingir o solo:
   $$v = g\,t = \sqrt{2gH}$$
+- Com $g$ negativa, as mesmas fórmulas levam Aline para cima. Ela sobe sem parar, e o simulador mede o tempo de $H_0$ até a altura máxima da cena, $H_{\text{máx}}$:
+  $$t = \sqrt{\dfrac{2(H_{\text{máx}} - H_0)}{|g|}}$$
 
-Observação: sinais e convenções (para cima/para baixo) dependem da implementação; no simulador permitimos alterar o valor de $g$ para simular diferentes planetas.
+Observação: no simulador, a velocidade é positiva quando Aline desce e negativa quando ela sobe. A resistência do ar não é considerada.
+
+Valores de $g$ de cada astro:
+
+| Astro    | $g$ (m/s²) | Astro   | $g$ (m/s²) |
+| -------- | ---------- | ------- | ---------- |
+| Terra    | 9,8        | Júpiter | 23,1       |
+| Lua      | 1,6        | Saturno | 9,0        |
+| Mercúrio | 3,7        | Urano   | 8,7        |
+| Vênus    | 8,9        | Netuno  | 11,0       |
+| Marte    | 3,7        | Sol     | 274        |
+
+Fonte: tabelas da NASA para os [planetas](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) e para o [Sol](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html). Júpiter, Saturno, Urano, Netuno e o Sol não têm solo firme: nos planetas, $g$ é medido onde a pressão do gás é de 1 bar; no Sol, na superfície visível.
 
 ## Tecnologias
 
 - Vite
-- React
+- React e React Router
 - TypeScript
-- HTML / CSS
+- Tailwind CSS
+- Recharts (gráficos)
+- Vitest (testes automatizados)
+
+## Estrutura do projeto
+
+```txt
+src/
+├─ assets/          imagens: cenários, sprites e fotos
+├─ components/
+│  ├─ charts/       gráficos em função do tempo
+│  ├─ frames/       telas das simulações (MRU e MUV usam a mesma)
+│  ├─ sprites/      Aline animada
+│  └─ utils/        botões, controles, avisos e formatação de números
+├─ hooks/           animação, arraste, pista e altura de Aline
+├─ pages/           menu e créditos
+└─ simulations/
+   ├─ mru/  muv/  ql/
+   ├─ track.ts      ajuste entre a pista e a posição de Aline
+   └─ utils.ts      validações e conversão de metros para pixels
+```
+
+Cada simulação segue o mesmo padrão:
+
+- `*Simulator.tsx`: guarda os valores escolhidos e liga as partes;
+- `formulas.ts`: a física;
+- `graph.ts`: os pontos dos gráficos;
+- `animate.ts`: leva a física para a animação;
+- `*.test.ts`: os testes.
 
 ## Como rodar o projeto
 
@@ -102,6 +147,16 @@ npm run dev
 ```
 
 5. Abra o navegador em `http://localhost:5173` (ou na porta indicada no terminal).
+
+Outros comandos:
+
+```bash
+npm test         # testes automatizados
+npm run lint     # verificação do código
+npm run build    # gera a versão final em dist/
+```
+
+Requer Node.js 22.12 (ou outra 22 mais nova), 24, ou 26 em diante.
 
 ## Observações
 

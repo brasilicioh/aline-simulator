@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAnimation } from "@animation";
+import { useResize } from "@hooks/useResize";
+import { useTrack } from "@hooks/useTrack";
 
 import { buildMRUGraphData } from "@mru/graph";
-import { calculateMRUDuration } from "@mru/formulas";
+import { calculateMRUDuration, calculateMRUPosition } from "@mru/formulas";
 import {
   startMRUAnimation,
   pauseMRUAnimation,
   resetMRUAnimation,
 } from "@mru/animate";
 
-import type { MoveStatus } from "@mru/../types";
-import { renderPosition, verifyValues } from "@mru/../utils";
+import type { MoveStatus } from "../types";
+import { getGraphTime, renderPosition, verifyValues } from "../utils";
 
 import SimFrame from "@frames/SimFrame";
 
@@ -20,31 +22,40 @@ export function MRUSimulator() {
   const [moveType, setMoveType] = useState<MoveStatus>("start");
 
   // estados obtidos via entrada
-  const [speed, setSpeed] = useState<number>(1);
-  const [startPosition, setStartPosition] = useState<number>(0);
-  const [finalPosition, setFinalPosition] = useState<number>(10);
-  const [initialPosition, setInitialPosition] = useState<number>(0);
+  const [speed, setSpeed] = useState<number>(5);
+
+  // pista e posição de Aline: ao mudar uma, a outra se ajusta
+  const {
+    startPosition,
+    initialPosition,
+    finalPosition,
+    editTrack,
+    startEdit,
+  } = useTrack({
+    startPosition: 0,
+    initialPosition: 0,
+    finalPosition: 10,
+  });
 
   // estado que guarda quanto tempo de animação se passou
   const [timePassing, setTimePassing] = useState<number>(0);
 
   // constantes usadas em cálculo, respectivamente:
-  // posição final "alvo"; distância a ser percorrida; a duração nesse perccurso
+  // posição final "alvo"; distância a ser percorrida; a duração nesse percurso
   const targetPosition = speed > 0 ? finalPosition : startPosition;
   const distanceToTravel = Math.abs(targetPosition - initialPosition);
   const duration = calculateMRUDuration(speed, distanceToTravel);
 
   // dados que montam o gráfico
-  const graphData = buildMRUGraphData(
-    speed,
-    initialPosition,
-    targetPosition,
-    timePassing,
+  const graphTime = getGraphTime(timePassing, moveType);
+  const graphData = useMemo(
+    () => buildMRUGraphData(speed, initialPosition, targetPosition, graphTime),
+    [speed, initialPosition, targetPosition, graphTime],
   );
 
   // referências usadas para, respectivamente:
   // informações do corpo; delimitação da "pista de movimento"; progresso (0-1) de movimentação até o fim
-  const imageRef = useRef<HTMLImageElement>(null);
+  const imageRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
 
@@ -62,30 +73,24 @@ export function MRUSimulator() {
     });
   };
 
-  // função utilitária de animação do início
-  const startAnimation = () => {
-    // verifica se todos inputs estão ok
-    const error = verifyValues({
-      speed,
-      startPosition,
-      finalPosition,
-      initialPosition,
-      distanceToTravel,
-    });
+  // motivo que impede o início, mostrado na tela (vazio quando está tudo certo)
+  const error = verifyValues({
+    speed,
+    startPosition,
+    finalPosition,
+    duration,
+  });
 
-    if (error) {
-      alert(error);
-      return;
-    }
-
+  // função utilitária que roda o movimento a partir de um progresso (0-1)
+  const runAnimation = (initialProgress: number) => {
     setMoveType("moving");
 
-    // função principal de início de movimento retilíneo
     startMRUAnimation({
       animation,
       duration,
       initialPosition,
       targetPosition,
+      initialProgress,
       progressRef,
       setTimePassing,
       onPositionChange: renderAnimatedPosition,
@@ -93,6 +98,12 @@ export function MRUSimulator() {
         setMoveType("end");
       },
     });
+  };
+
+  // função utilitária de animação do início
+  const startAnimation = () => {
+    if (error) return;
+    runAnimation(0);
   };
 
   // função utilitária de parada
@@ -103,21 +114,7 @@ export function MRUSimulator() {
 
   // função utilitária de continuação de movimento caso tenha parado
   const continueAnimation = () => {
-    setMoveType("moving");
-
-    startMRUAnimation({
-      animation,
-      duration,
-      initialPosition,
-      targetPosition,
-      initialProgress: progressRef.current,
-      progressRef,
-      setTimePassing,
-      onPositionChange: renderAnimatedPosition,
-      onFinish() {
-        setMoveType("end");
-      },
-    });
+    runAnimation(progressRef.current);
   };
 
   // função utilitária para voltar ao início
@@ -145,19 +142,30 @@ export function MRUSimulator() {
     });
   }, [initialPosition, startPosition, finalPosition, moveType]);
 
+  // mantém Aline no ponto certo quando a janela muda de tamanho
+  useResize(screenRef, () => {
+    renderAnimatedPosition(
+      timePassing === 0
+        ? initialPosition
+        : calculateMRUPosition(
+            initialPosition,
+            targetPosition,
+            speed,
+            timePassing,
+          ),
+    );
+  });
+
   return (
     <>
       <SimFrame
         speed={speed}
         setSpeed={setSpeed}
-        acceleration={0}
-        setAcceleration={setSpeed}
         startPosition={startPosition}
-        setStartPosition={setStartPosition}
         initialPosition={initialPosition}
-        setInitialPosition={setInitialPosition}
         finalPosition={finalPosition}
-        setFinalPosition={setFinalPosition}
+        editTrack={editTrack}
+        startEdit={startEdit}
         timePassing={timePassing}
         setTimePassing={setTimePassing}
         moveType={moveType}
@@ -169,6 +177,7 @@ export function MRUSimulator() {
         resetAnimation={resetAnimation}
         graphData={graphData}
         duration={duration}
+        error={error}
         isMUV={false}
       />
     </>

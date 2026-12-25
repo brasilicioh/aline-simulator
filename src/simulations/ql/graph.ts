@@ -1,68 +1,36 @@
-import { calculateMUVPosition, calculateMUVSpeed } from "@ql/formulas";
-
-type Point = { time: number; space: number };
-type VelocityPoint = { time: number; speed: number };
+import { calculateQLHeight, calculateQLSpeed } from "@ql/formulas";
 
 const SEGMENTS = 100;
 
-export function buildMUVGraphData(
-  initialPosition: number,
-  initialSpeed: number,
-  acceleration: number,
-  elapsedTime: number,
-): Point[] {
-  const clampedElapsed = Math.max(0, elapsedTime);
-  const data: Point[] = [
-    {
-      time: 0,
-      space: initialPosition,
-    },
-  ];
+// instantes igualmente espaçados, de 0 até o tempo que já passou
+function buildTimes(elapsedTime: number) {
+  if (elapsedTime <= 0) return [0];
 
-  if (clampedElapsed === 0) return data;
-
-  for (let i = 1; i <= SEGMENTS; i++) {
-    const time = (clampedElapsed * i) / SEGMENTS;
-    const position = calculateMUVPosition(
-      initialPosition,
-      initialSpeed,
-      acceleration,
-      time,
-    );
-
-    data.push({
-      time: Math.round(time * 1000) / 1000,
-      space: Math.round(position * 1000) / 1000,
-    });
-  }
-
-  return data;
+  return Array.from(
+    { length: SEGMENTS + 1 },
+    (_, i) => (elapsedTime * i) / SEGMENTS,
+  );
 }
 
-export function buildMUVVelocityGraphData(
-  initialSpeed: number,
-  acceleration: number,
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+export function buildQLHeightGraphData(
+  initialHeight: number,
+  gravity: number,
   elapsedTime: number,
-): VelocityPoint[] {
-  const clampedElapsed = Math.max(0, elapsedTime);
-  const data: VelocityPoint[] = [
-    {
-      time: 0,
-      speed: initialSpeed,
-    },
-  ];
+): { time: number; space: number }[] {
+  return buildTimes(elapsedTime).map((time) => ({
+    time: round(time),
+    space: round(calculateQLHeight(initialHeight, gravity, time)),
+  }));
+}
 
-  if (clampedElapsed === 0) return data;
-
-  for (let i = 1; i <= SEGMENTS; i++) {
-    const time = (clampedElapsed * i) / SEGMENTS;
-    const speed = calculateMUVSpeed(initialSpeed, acceleration, time);
-
-    data.push({
-      time: Math.round(time * 1000) / 1000,
-      speed: Math.round(speed * 1000) / 1000,
-    });
-  }
-
-  return data;
+export function buildQLSpeedGraphData(
+  gravity: number,
+  elapsedTime: number,
+): { time: number; speed: number }[] {
+  return buildTimes(elapsedTime).map((time) => ({
+    time: round(time),
+    speed: round(calculateQLSpeed(gravity, time)),
+  }));
 }

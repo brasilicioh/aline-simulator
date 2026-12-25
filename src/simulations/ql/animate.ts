@@ -1,73 +1,80 @@
 import type { useAnimation } from "@animation";
 
-import { calculateMUVPosition } from "@ql/formulas";
+import { calculateQLHeight } from "@ql/formulas";
 
 type AnimationController = ReturnType<typeof useAnimation>;
 
 type StartAnimationProps = {
   animation: AnimationController;
   duration: number;
-  initialPosition: number;
-  initialSpeed: number;
-  acceleration: number;
-  targetPosition: number;
-  startPosition: number;
-  finalPosition: number;
+  initialHeight: number;
+  finalHeight: number;
+  gravity: number;
   initialProgress?: number;
   setTimePassing: (time: number) => void;
-  onPositionChange: (position: number) => void;
+  onHeightChange: (height: number) => void;
   onFinish: () => void;
   progressRef: React.RefObject<number>;
 };
 
-function clampPosition(
-  position: number,
-  startPosition: number,
-  finalPosition: number,
-) {
-  return Math.min(finalPosition, Math.max(startPosition, position));
-}
-
-export function startMUVAnimation({
+export function startQLAnimation({
   animation,
   duration,
-  initialPosition,
-  initialSpeed,
-  acceleration,
-  targetPosition,
-  startPosition,
-  finalPosition,
+  initialHeight,
+  finalHeight,
+  gravity,
   initialProgress = 0,
   progressRef,
   setTimePassing,
-  onPositionChange,
+  onHeightChange,
   onFinish,
 }: StartAnimationProps) {
   animation.start({
     duration,
     initialProgress,
     onFrame(elapsedSeconds, progress) {
-      const position = calculateMUVPosition(
-        initialPosition,
-        initialSpeed,
-        acceleration,
-        elapsedSeconds,
-      );
-
       progressRef.current = progress;
       setTimePassing(elapsedSeconds);
-      onPositionChange(clampPosition(position, startPosition, finalPosition));
+      onHeightChange(calculateQLHeight(initialHeight, gravity, elapsedSeconds));
     },
     onFinish() {
-      onPositionChange(
-        clampPosition(targetPosition, startPosition, finalPosition),
-      );
+      onHeightChange(finalHeight);
       onFinish();
     },
   });
 }
 
-export function pauseMUVAnimation(animation: AnimationController) {
+type LeaveSceneProps = {
+  animation: AnimationController;
+  duration: number;
+  exitDuration: number; // contada desde o início do movimento
+  initialHeight: number;
+  gravity: number;
+  setTimePassing: (time: number) => void;
+  onHeightChange: (height: number) => void;
+};
+
+// passando do topo da cena, nada freia Aline: ela continua na mesma conta e sai da tela
+export function leaveScene({
+  animation,
+  duration,
+  exitDuration,
+  initialHeight,
+  gravity,
+  setTimePassing,
+  onHeightChange,
+}: LeaveSceneProps) {
+  animation.start({
+    duration: exitDuration,
+    initialProgress: duration / exitDuration,
+    onFrame(elapsedSeconds) {
+      setTimePassing(elapsedSeconds);
+      onHeightChange(calculateQLHeight(initialHeight, gravity, elapsedSeconds));
+    },
+  });
+}
+
+export function pauseQLAnimation(animation: AnimationController) {
   animation.reset();
 }
 
@@ -75,17 +82,17 @@ type ResetAnimationProps = {
   animation: AnimationController;
   progressRef: React.RefObject<number>;
   setTimePassing: (time: number) => void;
-  onResetPosition: () => void;
+  onResetHeight: () => void;
 };
 
-export function resetMUVAnimation({
+export function resetQLAnimation({
   animation,
   progressRef,
   setTimePassing,
-  onResetPosition,
+  onResetHeight,
 }: ResetAnimationProps) {
   animation.reset();
   progressRef.current = 0;
   setTimePassing(0);
-  onResetPosition();
+  onResetHeight();
 }

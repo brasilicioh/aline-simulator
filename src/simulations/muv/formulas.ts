@@ -1,4 +1,4 @@
-// formulas for MUV (constant acceleration)
+// fórmulas de MUV (aceleração constante)
 
 export function calculateMUVPosition(
   initialPosition: number,
@@ -19,76 +19,68 @@ export function calculateMUVSpeed(
   return initialSpeed + acceleration * time;
 }
 
-export function calculateMUVDuration(
-  initialPosition: number,
-  startPosition: number,
-  finalPosition: number,
-  targetPosition: number,
+// primeiro instante, depois de t = 0, em que o corpo percorre "displacement"
+// (Infinity quando ele nunca chega lá)
+export function calculateMUVTimeToReach(
+  displacement: number,
   initialSpeed: number,
   acceleration: number,
-): [number, number] {
-  // tá no destino.
-  if (targetPosition - initialPosition === 0) return [0, targetPosition];
-
-  // mru
-  if (Math.abs(acceleration) == 0) {
-    if (Math.abs(initialSpeed) == 0) return [NaN, targetPosition];
-    const time = (targetPosition - initialPosition) / initialSpeed;
-    return [time >= 0 ? time : NaN, targetPosition];
+) {
+  // sem aceleração é um MRU: ΔS = v0·t
+  if (acceleration === 0) {
+    const time = displacement / initialSpeed;
+    return time > 0 ? time : Infinity;
   }
 
-  // Resolve:
-  // (a/2)t² + v0*t + (s0 - sTarget) = 0
-  const solveTime = (start: number, end: number, speed: number): number => {
-    const a = acceleration / 2;
-    const b = speed;
-    const c = start - end;
+  // Bhaskara em (a/2)t² + v0·t - ΔS = 0
+  const delta = initialSpeed ** 2 + 2 * acceleration * displacement;
+  if (delta < 0) return Infinity;
 
-    const delta = b * b - 4 * a * c;
-    if (delta < 0) return NaN;
-    const sqrtDelta = Math.sqrt(delta);
+  const times = [
+    (-initialSpeed + Math.sqrt(delta)) / acceleration,
+    (-initialSpeed - Math.sqrt(delta)) / acceleration,
+  ];
 
-    const t1 = (-b + sqrtDelta) / (2 * a);
-    const t2 = (-b - sqrtDelta) / (2 * a);
-
-    const valid = [t1, t2].filter((time) => Number.isFinite(time) && time >= 0);
-
-    return valid.length ? Math.min(...valid) : NaN;
-  };
-
-  // 1°: do início ao alvo (direct == NaN -> não chega ao alvo)
-  const direct = solveTime(initialPosition, targetPosition, initialSpeed);
-
-  if (!Number.isNaN(direct)) return [direct, targetPosition];
-
-  // 2°: não chegou no alvo; calcular quando velocidade zera
-  const turnTime = -initialSpeed / acceleration;
-
-  if (!Number.isFinite(turnTime) || turnTime <= 0) return [NaN, targetPosition];
-
-  // 3°: posição onde corpo para
-  const turnPosition =
-    initialPosition +
-    initialSpeed * turnTime +
-    0.5 * acceleration * turnTime * turnTime;
-
-  // qual extremidade ele vai depois de inverter?
-  const returnTarget =
-    initialSpeed > 0
-      ? startPosition // estava indo para direita, volta para esuerda
-      : finalPosition; // estava indo para esquerda, volta para direita
-
-  const back = solveTime(turnPosition, returnTarget, 0);
-  if (Number.isNaN(back)) return [NaN, returnTarget];
-
-  return [turnTime + back, returnTarget];
+  // menor raiz positiva; sem nenhuma, Math.min() devolve Infinity
+  return Math.min(...times.filter((time) => time > 0));
 }
 
-export function calculateMUVFinalSpeed(
-  initialSpeed: number,
-  acceleration: number,
-  displacement: number,
-) {
-  // solve torriceli
-  return Math.sqrt(initialSpeed ** 2 + 2 * acceleration * displacement);
+type MUVDurationProps = {
+  initialPosition: number;
+  startPosition: number;
+  finalPosition: number;
+  initialSpeed: number;
+  acceleration: number;
+};
+
+// o movimento termina quando Aline chega a uma das pontas da pista:
+// calcula o tempo até cada uma e fica com a primeira
+export function calculateMUVDuration({
+  initialPosition,
+  startPosition,
+  finalPosition,
+  initialSpeed,
+  acceleration,
+}: MUVDurationProps): { duration: number; targetPosition: number } {
+  // quem dá o sentido é a velocidade; do repouso, é a aceleração
+  const direction = Math.sign(initialSpeed) || Math.sign(acceleration);
+
+  // já está na ponta para onde iria
+  if (direction > 0 && initialPosition >= finalPosition)
+    return { duration: 0, targetPosition: finalPosition };
+  if (direction < 0 && initialPosition <= startPosition)
+    return { duration: 0, targetPosition: startPosition };
+
+  const [timeToStart, timeToFinal] = [startPosition, finalPosition].map(
+    (edge) =>
+      calculateMUVTimeToReach(
+        edge - initialPosition,
+        initialSpeed,
+        acceleration,
+      ),
+  );
+
+  return timeToStart < timeToFinal
+    ? { duration: timeToStart, targetPosition: startPosition }
+    : { duration: timeToFinal, targetPosition: finalPosition };
 }

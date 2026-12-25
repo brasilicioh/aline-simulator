@@ -1,6 +1,7 @@
 import type { useAnimation } from "@animation";
 
 import { calculateMUVPosition } from "@muv/formulas";
+import { clampToTrack } from "../utils";
 
 type AnimationController = ReturnType<typeof useAnimation>;
 
@@ -19,14 +20,6 @@ type StartAnimationProps = {
   onFinish: () => void;
   progressRef: React.RefObject<number>;
 };
-
-function clampPosition(
-  position: number,
-  startPosition: number,
-  finalPosition: number,
-) {
-  return Math.min(finalPosition, Math.max(startPosition, position));
-}
 
 export function startMUVAnimation({
   animation,
@@ -56,12 +49,10 @@ export function startMUVAnimation({
 
       progressRef.current = progress;
       setTimePassing(elapsedSeconds);
-      onPositionChange(clampPosition(position, startPosition, finalPosition));
+      onPositionChange(clampToTrack(position, startPosition, finalPosition));
     },
     onFinish() {
-      onPositionChange(
-        clampPosition(targetPosition, startPosition, finalPosition),
-      );
+      onPositionChange(targetPosition);
       onFinish();
     },
   });

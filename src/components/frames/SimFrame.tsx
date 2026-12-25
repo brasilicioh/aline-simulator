@@ -1,58 +1,73 @@
+import { useRef, useState, type RefObject } from "react";
+import { MdSwapHoriz } from "react-icons/md";
+
 import { PositionTimeChart } from "@charts/PositionTimeChart";
 import { SpeedTimeChart } from "@charts/SpeedTimeChart";
-import { useNavigate } from "react-router-dom";
-import aline from "@assets/aline.png";
 
-import { SliderControl } from "../utils/SliderControl";
+import { useDrag } from "@hooks/useDrag";
 
-import { FaPlay } from "react-icons/fa";
-import { MdOutlineReplay } from "react-icons/md";
-import { IoHomeOutline } from "react-icons/io5";
-import { FaPause } from "react-icons/fa";
-import type { RefObject } from "react";
+import { calculateMUVPosition, calculateMUVSpeed } from "@muv/formulas";
+
+import { AlineSprite } from "@sprites/AlineSprite";
+import {
+  getDragFrame,
+  getFacing,
+  getRunFrame,
+  type Facing,
+} from "@sprites/motion";
+
+import type { TrackField } from "../../simulations/track";
+import type { MoveStatus } from "../../simulations/types";
+import { getDraggedPosition, getPixelsPerMeter } from "../../simulations/utils";
+
+import { formatNumber, formatPolynomial, formatReadout } from "@utils/format";
+import { SimControls } from "@utils/SimControls";
+import { SimReadout } from "@utils/SimReadout";
+import { SimWarning } from "@utils/SimWarning";
+import { SliderControl } from "@utils/SliderControl";
 
 interface SimProps {
   //common data from the prop drilling
   speed: number;
   setSpeed: (speed: number) => void;
 
-  acceleration: number;
-  setAcceleration: (acceleration: number) => void;
+  // só no MUV
+  acceleration?: number;
+  setAcceleration?: (acceleration: number) => void;
 
+  // pista e posição de Aline nela
   startPosition: number;
-  setStartPosition: (startPosition: number) => void;
-
   initialPosition: number;
-  setInitialPosition: (initialPosition: number) => void;
-
   finalPosition: number;
-  setFinalPosition: (finalPosition: number) => void;
+  editTrack: (field: TrackField, value: number) => void;
+  startEdit: () => void;
 
   timePassing: number;
   setTimePassing?: (timePassing: number) => void;
 
-  moveType: string;
+  moveType: MoveStatus;
 
   //referencepoints to animate the image and div
   screenRef: RefObject<HTMLDivElement | null>;
-  imageRef: RefObject<HTMLImageElement | null>;
+  imageRef: RefObject<HTMLDivElement | null>;
 
   //animation section
-  startAnimation?: () => void;
-
-  pauseAnimation?: () => void;
-
-  continueAnimation?: () => void;
-
-  resetAnimation?: () => void;
+  startAnimation: () => void;
+  pauseAnimation: () => void;
+  continueAnimation: () => void;
+  resetAnimation: () => void;
 
   //plott
   graphData: { time: number; space: number }[];
-  velocityGraphData?: { time: number; speed: number }[] | undefined;
-
   duration: number;
-  maxSpeed?: number | undefined;
-  minSpeed?: number | undefined;
+
+  // só no MUV: gráfico de velocidade
+  velocityGraphData?: { time: number; speed: number }[];
+  minSpeed?: number;
+  maxSpeed?: number;
+
+  // motivo que impede a simulação de iniciar (vazio quando está tudo certo)
+  error?: string;
 
   // frame settings
   isMUV?: boolean;
@@ -61,14 +76,13 @@ interface SimProps {
 export default function SimFrame({
   speed,
   setSpeed,
-  acceleration,
+  acceleration = 0,
   setAcceleration,
   startPosition,
-  setStartPosition,
   initialPosition,
-  setInitialPosition,
   finalPosition,
-  setFinalPosition,
+  editTrack,
+  startEdit,
   timePassing,
   moveType,
 
@@ -81,116 +95,172 @@ export default function SimFrame({
   resetAnimation,
 
   graphData,
-  velocityGraphData,
-  maxSpeed,
-  minSpeed,
   duration,
 
-  isMUV,
+  velocityGraphData,
+  minSpeed = 0,
+  maxSpeed = 0,
+
+  error = "",
+
+  isMUV = false,
 }: SimProps) {
-  const navigate = useNavigate();
+  const isRunning = moveType === "moving" || moveType === "paused";
+  const disabledInputs = moveType !== "start";
+
   const totalDistance = finalPosition - startPosition;
-  const zoom = 300 / (1 + Math.log10(totalDistance + 8));
-  const disabledInputs: boolean = moveType !== "start";
+  const zoom = 300 / (1 + Math.log10(Math.max(0, totalDistance) + 8));
+
+  // sem duração válida (ex.: velocidade zero), o gráfico usa um eixo de 1 s
+  const chartTime = Number.isFinite(duration) && duration > 0 ? duration : 1;
+
+  // valores do instante atual (o MRU é um MUV com aceleração zero)
+  const currentPosition = calculateMUVPosition(
+    initialPosition,
+    speed,
+    acceleration,
+    timePassing,
+  );
+  const currentSpeed = calculateMUVSpeed(speed, acceleration, timePassing);
+
+  // de onde Aline saiu e para que lado ela olha enquanto é arrastada
+  const dragStartRef = useRef(initialPosition);
+  const [dragFacing, setDragFacing] = useState<Facing>("right");
+
+  const { isDragging, dragProps } = useDrag({
+    disabled: disabledInputs,
+    onStart() {
+      dragStartRef.current = initialPosition;
+      startEdit();
+    },
+    onMove(distanceX) {
+      if (!screenRef.current || !imageRef.current || totalDistance <= 0) return;
+
+      const position = getDraggedPosition({
+        from: dragStartRef.current,
+        distancePx: distanceX,
+        pixelsPerMeter: getPixelsPerMeter(
+          startPosition,
+          finalPosition,
+          screenRef.current.clientWidth,
+          imageRef.current.offsetWidth,
+        ),
+        min: startPosition,
+        max: finalPosition,
+      });
+      if (position === initialPosition) return;
+
+      setDragFacing(position < initialPosition ? "left" : "right");
+      editTrack("initialPosition", position);
+    },
+  });
+
+  const controls = (
+    <SimControls
+      moveType={moveType}
+      canStart={error === ""}
+      compact={isMUV}
+      onStart={startAnimation}
+      onPause={pauseAnimation}
+      onContinue={continueAnimation}
+      onReset={resetAnimation}
+    />
+  );
 
   return (
-    <div className="w-full h-screen max-h-screen bg-[#0D1117] overflow-x-hidden">
-      <div className="grid grid-cols-1 grid-rows-10 h-full">
-        <div className="row-span-5 flex flex-col justify-center items-center">
-          <div className="h-[90%] w-[95%] border-black border-4 border-bs-gray-600 border-s-gray-600 flex items-center justify-center relative">
+    <div className="w-full h-dvh bg-[#0D1117] overflow-x-hidden">
+      <div className="flex flex-col lg:grid lg:grid-cols-1 lg:grid-rows-2 lg:h-full">
+        <div className="flex flex-col justify-center items-center h-72 shrink-0 lg:h-auto">
+          <div className="h-[90%] w-[95%] border-black border-4 border-bs-gray-600 border-s-gray-600 flex items-center justify-center relative [container-type:size]">
             {/* <h3 className="text-white bg-blue-800 size-full">AlineSim$~ Connection Terminated ▋</h3> */}
             <div
               ref={screenRef}
               className="bg-[url('@assets/landscape.jpeg')] bg-cover bg-center size-full bg-repeat-x"
               style={{
-                backgroundSize: `${zoom.toString()}%`,
+                // a imagem é 2,5 vezes mais larga que alta: com essa largura mínima,
+                // ela sempre cobre a altura toda da pista
+                backgroundSize: `max(${zoom.toString()}%, 250cqh)`,
               }}
             >
-              <img
+              <div
                 ref={imageRef}
-                src={aline}
-                className="absolute rounded-full left-0 top-1/2 w-24 select-none"
-              />
-              <div className="absolute bottom-0 left-0 right-0 flex justify-between">
-                <p className="text-white bg-blue-800 px-2">
-                  Início ({startPosition}m)
-                </p>
-                {isMUV && (
-                  <div className="flex">
-                    {moveType === "start" && (
-                      <button
-                        className="bg-blue-700 text-white flex justify-center p-2 w-10 cursor-pointer hover:bg-blue-900"
-                        onClick={startAnimation}
-                      >
-                        <FaPlay className="size-4 sm:size-4" />
-                      </button>
-                    )}
-                    {moveType === "moving" && (
-                      <button
-                        className="bg-blue-700 text-white flex justify-center p-2 w-10 cursor-pointer hover:bg-blue-900"
-                        onClick={pauseAnimation}
-                      >
-                        <FaPause className="size-4 sm:size-4" />
-                      </button>
-                    )}
-                    {moveType === "paused" && (
-                      <>
-                        <button
-                          className="bg-blue-700 text-white flex justify-center p-2 w-10 cursor-pointer hover:bg-blue-900"
-                          onClick={continueAnimation}
-                        >
-                          <FaPlay className="size-4 sm:size-4" />
-                        </button>
-                        <button
-                          className="bg-blue-700 text-white flex justify-center p-2 w-10 cursor-pointer hover:bg-blue-900"
-                          onClick={resetAnimation}
-                        >
-                          <MdOutlineReplay className="size-4 sm:size-4" />
-                        </button>
-                      </>
-                    )}
-                    {moveType === "end" && (
-                      <button
-                        className="bg-blue-700 text-white flex justify-center p-2 w-10 cursor-pointer hover:bg-blue-900"
-                        onClick={resetAnimation}
-                      >
-                        <MdOutlineReplay className="size-4 sm:size-4" />
-                      </button>
-                    )}
-                    <button
-                      className="bg-blue-700 text-white flex justify-center p-2 w-10 cursor-pointer hover:bg-blue-900"
-                      onClick={() => {
-                        void navigate("/");
-                      }}
-                    >
-                      <IoHomeOutline className="size-4 sm:size-4 " />
-                    </button>
+                {...dragProps}
+                title={
+                  disabledInputs ? undefined : "Arraste para mudar a posição"
+                }
+                className={
+                  "group absolute left-0 bottom-10 touch-pan-y" +
+                  (disabledInputs
+                    ? ""
+                    : " cursor-grab hover:brightness-110 active:cursor-grabbing active:brightness-125")
+                }
+              >
+                {!disabledInputs && (
+                  <MdSwapHoriz className="absolute -top-5 left-1/2 size-6 -translate-x-1/2 rounded-full bg-blue-700 p-0.5 text-white group-hover:bg-blue-500 group-active:bg-blue-950" />
+                )}
+                <AlineSprite
+                  pose={isRunning || isDragging ? "run" : "idle"}
+                  frame={
+                    isDragging
+                      ? getDragFrame(initialPosition, totalDistance)
+                      : getRunFrame(speed, acceleration, timePassing)
+                  }
+                  facing={
+                    isDragging
+                      ? dragFacing
+                      : getFacing(speed, acceleration, timePassing)
+                  }
+                />
+              </div>
+
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2">
+                <SimReadout
+                  items={[
+                    {
+                      label: "Tempo",
+                      value: `${formatReadout(timePassing, 3)} s`,
+                    },
+                    {
+                      label: "Posição",
+                      value: `${formatReadout(currentPosition)} m`,
+                    },
+                    {
+                      label: "Velocidade",
+                      value: `${formatReadout(currentSpeed)} m/s`,
+                    },
+                  ]}
+                />
+                {isMUV && error && (
+                  <div className="max-w-[90%]">
+                    <SimWarning message={error} />
                   </div>
                 )}
+              </div>
+
+              <div className="absolute bottom-0 inset-x-0 flex items-end justify-between">
                 <p className="text-white bg-blue-800 px-2">
-                  Fim ({finalPosition}m)
+                  Início ({formatNumber(startPosition)} m)
+                </p>
+                {isMUV && controls}
+                <p className="text-white bg-blue-800 px-2">
+                  Fim ({formatNumber(finalPosition)} m)
                 </p>
               </div>
-              <p className="absolute -translate-x-1/2 left-1/2 bg-blue-800 text-white">
-                Tempo passado: {timePassing.toFixed(3)}
-              </p>
             </div>
           </div>
         </div>
 
-        <div className="row-span-5 flex justify-center">
-          <div className="grid grid-cols-3 gap-1 h-full w-[95%] py-1">
-            <div className="bg-black border-2 border-white rounded-xl p-2 text-white flex flex-col gap-2 w-full">
-              <div className="text-center">
-                <h2 className="font-semibold text-sm">
-                  Partícula Aline - Configurações
-                </h2>
-              </div>
+        <div className="flex justify-center min-h-0">
+          <div className="grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-1 gap-3 lg:gap-1 h-full w-[95%] py-1">
+            <div className="bg-black border-2 border-white rounded-xl p-2 text-white flex flex-col gap-2 w-full lg:overflow-y-auto">
+              <h2 className="font-semibold text-sm text-center">
+                Partícula Aline - Configurações
+              </h2>
 
-              {isMUV ? (
+              {isMUV && setAcceleration ? (
                 <div className="grid grid-cols-2 gap-3">
                   <SliderControl
-                    label={"Velocidade Inicial (m/s)"}
+                    label="Velocidade Inicial (m/s)"
                     value={speed}
                     onChange={setSpeed}
                     min={-100}
@@ -211,7 +281,7 @@ export default function SimFrame({
                 </div>
               ) : (
                 <SliderControl
-                  label={"Velocidade (m/s)"}
+                  label="Velocidade (m/s)"
                   value={speed}
                   onChange={setSpeed}
                   min={-100}
@@ -224,11 +294,15 @@ export default function SimFrame({
               <hr />
 
               <SliderControl
-                label="Posição (m)"
+                label="Posição de Aline (m)"
                 value={initialPosition}
-                onChange={setInitialPosition}
-                min={-50}
-                max={50}
+                onChange={(value) => {
+                  editTrack("initialPosition", value);
+                }}
+                onEditStart={startEdit}
+                // a barra alcança a pista toda, mesmo quando ela é maior que o normal
+                min={Math.min(-50, Math.floor(startPosition / 5) * 5)}
+                max={Math.max(50, Math.ceil(finalPosition / 5) * 5)}
                 step={5}
                 disabled={disabledInputs}
               />
@@ -236,9 +310,12 @@ export default function SimFrame({
               <hr />
 
               <SliderControl
-                label="Distância Inicial (m)"
+                label="Início da pista (m)"
                 value={startPosition}
-                onChange={setStartPosition}
+                onChange={(value) => {
+                  editTrack("startPosition", value);
+                }}
+                onEditStart={startEdit}
                 min={-50}
                 max={0}
                 step={5}
@@ -248,9 +325,12 @@ export default function SimFrame({
               <hr />
 
               <SliderControl
-                label="Distância Final (m)"
+                label="Fim da pista (m)"
                 value={finalPosition}
-                onChange={setFinalPosition}
+                onChange={(value) => {
+                  editTrack("finalPosition", value);
+                }}
+                onEditStart={startEdit}
                 min={0}
                 max={50}
                 step={5}
@@ -258,98 +338,38 @@ export default function SimFrame({
               />
             </div>
 
-            <div className="bg-black flex flex-col rounded-xl justify-center gap-3 items-center border-white border-2 text-white">
-              {/* <button className="bg-blue-900 p-2 sm:p-3 rounded-4xl">
-                <MdOutlineReplay className="size-6 sm:size-8"/>
-              </button>
-              <button className="bg-blue-900 p-2 sm:p-4 rounded-4xl">
-                <FaPlay className="size-6 sm:size-8"/>
-              </button>
-              <button className="bg-blue-900 p-2 sm:p-3 rounded-4xl">
-                <RxExit className="size-6 sm:size-8"/>
-              </button> */}
-              {!isMUV && <p>Tempo passado: {timePassing.toFixed(3)}</p>}
-              {moveType === "start" && !isMUV && (
-                <button
-                  className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl w-[80%] cursor-pointer hover:bg-[#48484883]"
-                  onClick={startAnimation}
-                >
-                  <FaPlay className="size-6 sm:size-8 col-start-1" />
-                  <p className="col-start-2 text-center">Iniciar Simulação</p>
-                  <div className="size-6 sm:size-8 col-start-3 invisible" />
-                </button>
-              )}
-              {moveType === "moving" && !isMUV && (
-                <button
-                  className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl w-[80%] cursor-pointer hover:bg-[#48484883]"
-                  onClick={pauseAnimation}
-                >
-                  <FaPause className="size-6 sm:size-8 col-start-1" />
-                  <p className="col-start-2 text-center">Pausar Simulação</p>
-                  <div className="size-6 sm:size-8 col-start-3 invisible" />
-                </button>
-              )}
-              {moveType === "paused" && !isMUV && (
-                <div className="grid grid-cols-2 gap-3 w-[80%]">
-                  <button
-                    className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl cursor-pointer hover:bg-[#48484883]"
-                    onClick={continueAnimation}
-                  >
-                    <FaPlay className="size-6 sm:size-8 col-start-1" />
-                    <p className="col-start-2 text-center">
-                      Continuar Simulação
-                    </p>
-                  </button>
-                  <button
-                    className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl cursor-pointer hover:bg-[#48484883]"
-                    onClick={resetAnimation}
-                  >
-                    <MdOutlineReplay className="size-6 sm:size-8 col-start-1" />
-                    <p className="col-start-2 text-center">
-                      Reiniciar Simulação
-                    </p>
-                  </button>
-                </div>
-              )}
-              {moveType === "end" && !isMUV && (
-                <button
-                  className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl w-[80%] cursor-pointer hover:bg-[#48484883]"
-                  onClick={resetAnimation}
-                >
-                  <MdOutlineReplay className="size-6 sm:size-8 col-start-1" />
-                  <p className="col-start-2 text-center">Reiniciar Simulação</p>
-                  <div className="size-6 sm:size-8 col-start-3 invisible" />
-                </button>
-              )}
-
-              {!isMUV && (
-                <button
-                  className="bg-[#484848] grid grid-cols-[auto_1fr_auto] items-center p-2 sm:p-3 rounded-2xl w-[80%] cursor-pointer hover:bg-[#48484883]"
-                  onClick={() => {
-                    void navigate("/");
-                  }}
-                >
-                  <IoHomeOutline className="size-6 sm:size-8 col-start-1" />
-                  <p className="col-start-2 text-center">Voltar ao Menu</p>
-                  <div className="size-6 sm:size-8 col-start-3 invisible" />
-                </button>
-              )}
-
-              {/* show speed graph */}
-              {isMUV && (
+            {/* no celular, os botões do MRU ficam logo abaixo da pista */}
+            <div
+              className={
+                "bg-black flex flex-col rounded-xl justify-center gap-3 items-center border-white border-2 text-white min-w-0" +
+                (isMUV ? "" : " max-lg:order-first")
+              }
+            >
+              {velocityGraphData ? (
                 <SpeedTimeChart
-                  data={velocityGraphData || [{ time: 0, speed: 0 }]}
-                  maxTime={Math.max(duration, timePassing)}
-                  maxSpeed={maxSpeed || 0}
-                  minSpeed={minSpeed || 0}
+                  title={`V(t) = ${formatPolynomial([speed, acceleration])}`}
+                  data={velocityGraphData}
+                  maxTime={chartTime}
+                  minSpeed={minSpeed}
+                  maxSpeed={maxSpeed}
                 />
+              ) : (
+                <div className="flex w-full flex-col items-center gap-3 py-3">
+                  {error && (
+                    <div className="w-[80%]">
+                      <SimWarning message={error} />
+                    </div>
+                  )}
+                  {controls}
+                </div>
               )}
             </div>
 
-            <div className="bg-black rounded-xl flex items-center justify-center border-white border-2 text-white items">
+            <div className="bg-black rounded-xl flex items-center justify-center border-white border-2 text-white min-w-0">
               <PositionTimeChart
+                title={`S(t) = ${formatPolynomial([initialPosition, speed, acceleration / 2])}`}
                 data={graphData}
-                maxTime={Math.max(duration, timePassing)}
+                maxTime={chartTime}
                 minDistance={startPosition}
                 maxDistance={finalPosition}
               />

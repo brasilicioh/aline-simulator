@@ -5,20 +5,21 @@ import { resolve } from "node:path";
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: "/aline-simulator/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@pages": resolve(__dirname, "src/pages"),
-      "@mru": resolve(__dirname, "src/simulations/mru"),
-      "@muv": resolve(__dirname, "src/simulations/muv"),
-      "@ql": resolve(__dirname, "src/simulations/ql"),
-      "@charts": resolve(__dirname, "src/components/charts"),
-      "@animation": resolve(__dirname, "src/hooks/useAnimation.ts"),
-      "@assets": resolve(__dirname, "./src/assets"),
-      "@simulations": resolve(__dirname, "./src/simulations"),
-      "@frames": resolve(__dirname, "./src/components/frames"),
-      "@utils": resolve(__dirname, "./src/components/utils"),
+      "@pages": resolve(import.meta.dirname, "src/pages"),
+      "@mru": resolve(import.meta.dirname, "src/simulations/mru"),
+      "@muv": resolve(import.meta.dirname, "src/simulations/muv"),
+      "@ql": resolve(import.meta.dirname, "src/simulations/ql"),
+      "@charts": resolve(import.meta.dirname, "src/components/charts"),
+      "@animation": resolve(import.meta.dirname, "src/hooks/useAnimation.ts"),
+      "@hooks": resolve(import.meta.dirname, "src/hooks"),
+      "@assets": resolve(import.meta.dirname, "./src/assets"),
+      "@simulations": resolve(import.meta.dirname, "./src/simulations"),
+      "@frames": resolve(import.meta.dirname, "./src/components/frames"),
+      "@utils": resolve(import.meta.dirname, "./src/components/utils"),
+      "@sprites": resolve(import.meta.dirname, "./src/components/sprites"),
     },
   },
 });

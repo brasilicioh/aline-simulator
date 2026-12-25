@@ -30,10 +30,10 @@ function ControlButton({
       disabled={disabled}
       onClick={onClick}
       className={
-        "cursor-pointer text-white disabled:cursor-not-allowed disabled:opacity-40 " +
+        "cursor-pointer text-white disabled:pointer-events-none disabled:opacity-40 " +
         (compact
-          ? "flex w-10 justify-center bg-blue-700 p-2 hover:bg-blue-900 disabled:hover:bg-blue-700 [&_svg]:size-4"
-          : "grid w-full grid-cols-[auto_1fr_auto] items-center rounded-2xl bg-[#484848] p-2 hover:bg-[#48484883] disabled:hover:bg-[#484848] sm:p-3 [&_svg]:size-6 sm:[&_svg]:size-8")
+          ? "flex w-10 justify-center bg-blue-700 p-2 hover:bg-blue-500 active:bg-blue-950 [&_svg]:size-4"
+          : "grid w-full grid-cols-[auto_1fr_auto] items-center rounded-2xl bg-[#484848] p-2 hover:bg-[#6b6b6b] active:bg-[#262626] sm:p-3 [&_svg]:size-6 sm:[&_svg]:size-8")
       }
     >
       {icon}

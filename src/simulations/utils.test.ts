@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   clampToTrack,
+  getDraggedPosition,
   getGraphTime,
   getPixelsPerMeter,
   metersToPixels,
   renderHeight,
-  validateObjectPosition,
+  roundUpNicely,
   validateTrack,
   verifyValues,
 } from "./utils";
@@ -27,7 +28,7 @@ describe("renderHeight", () => {
       offsetHeight: 100,
       style: { transform: "" },
     } as unknown as HTMLElement;
-    const scene = { image, initialHeight: 80, trackHeight: 500 };
+    const scene = { image, sceneHeight: 80, trackHeight: 500 };
 
     renderHeight({ ...scene, height: 80 });
     expect(image.style.transform).toBe("translateY(0px)");
@@ -42,12 +43,6 @@ describe("validações", () => {
   it("exige início da pista menor que o fim", () => {
     expect(validateTrack(0, 10)).toBe("");
     expect(validateTrack(10, 10)).not.toBe("");
-  });
-
-  it("exige Aline dentro da pista", () => {
-    expect(validateObjectPosition(5, 0, 10)).toBe("");
-    expect(validateObjectPosition(-1, 0, 10)).not.toBe("");
-    expect(validateObjectPosition(11, 0, 10)).not.toBe("");
   });
 });
 
@@ -67,12 +62,54 @@ describe("clampToTrack", () => {
   });
 });
 
+describe("roundUpNicely", () => {
+  it("sobe até o próximo número redondo", () => {
+    expect(roundUpNicely(12)).toBe(20);
+    expect(roundUpNicely(41)).toBe(50);
+    expect(roundUpNicely(730)).toBe(1000);
+    expect(roundUpNicely(0.3)).toBe(0.5);
+  });
+
+  it("não mexe no que já é redondo", () => {
+    for (const value of [0.1, 1, 2, 50, 100, 1000])
+      expect(roundUpNicely(value)).toBe(value);
+  });
+});
+
+describe("getDraggedPosition", () => {
+  // pista de 100 m em que cada metro ocupa 10 px
+  const track = { from: 0, pixelsPerMeter: 10, min: -50, max: 50 };
+
+  it("converte os pixels arrastados em metros", () => {
+    expect(getDraggedPosition({ ...track, distancePx: 200 })).toBe(20);
+    expect(getDraggedPosition({ ...track, distancePx: -300 })).toBe(-30);
+  });
+
+  it("arredonda para cerca de 1% da pista", () => {
+    expect(getDraggedPosition({ ...track, distancePx: 123 })).toBe(12);
+    // em uma pista de 10 m, o passo cai para 0,1 m
+    expect(
+      getDraggedPosition({
+        from: 0,
+        distancePx: 123,
+        pixelsPerMeter: 100,
+        min: 0,
+        max: 10,
+      }),
+    ).toBe(1.2);
+  });
+
+  it("não deixa Aline sair da pista", () => {
+    expect(getDraggedPosition({ ...track, distancePx: 9999 })).toBe(50);
+    expect(getDraggedPosition({ ...track, distancePx: -9999 })).toBe(-50);
+  });
+});
+
 describe("verifyValues", () => {
   const valid = {
     speed: 5,
     startPosition: 0,
     finalPosition: 10,
-    initialPosition: 0,
     duration: 2,
   };
 
@@ -83,7 +120,6 @@ describe("verifyValues", () => {
   it("explica o que impede o movimento", () => {
     expect(verifyValues({ ...valid, speed: 0 })).toContain("velocidade");
     expect(verifyValues({ ...valid, finalPosition: 0 })).toContain("pista");
-    expect(verifyValues({ ...valid, initialPosition: 30 })).toContain("dentro");
     expect(verifyValues({ ...valid, duration: 0 })).toContain("destino");
   });
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAnimation } from "@animation";
 import { useResize } from "@hooks/useResize";
+import { useTrack } from "@hooks/useTrack";
 
 import { buildMRUGraphData } from "@mru/graph";
 import { calculateMRUDuration, calculateMRUPosition } from "@mru/formulas";
@@ -22,9 +23,19 @@ export function MRUSimulator() {
 
   // estados obtidos via entrada
   const [speed, setSpeed] = useState<number>(5);
-  const [startPosition, setStartPosition] = useState<number>(0);
-  const [finalPosition, setFinalPosition] = useState<number>(10);
-  const [initialPosition, setInitialPosition] = useState<number>(0);
+
+  // pista e posição de Aline: ao mudar uma, a outra se ajusta
+  const {
+    startPosition,
+    initialPosition,
+    finalPosition,
+    editTrack,
+    startEdit,
+  } = useTrack({
+    startPosition: 0,
+    initialPosition: 0,
+    finalPosition: 10,
+  });
 
   // estado que guarda quanto tempo de animação se passou
   const [timePassing, setTimePassing] = useState<number>(0);
@@ -67,7 +78,6 @@ export function MRUSimulator() {
     speed,
     startPosition,
     finalPosition,
-    initialPosition,
     duration,
   });
 
@@ -152,11 +162,10 @@ export function MRUSimulator() {
         speed={speed}
         setSpeed={setSpeed}
         startPosition={startPosition}
-        setStartPosition={setStartPosition}
         initialPosition={initialPosition}
-        setInitialPosition={setInitialPosition}
         finalPosition={finalPosition}
-        setFinalPosition={setFinalPosition}
+        editTrack={editTrack}
+        startEdit={startEdit}
         timePassing={timePassing}
         setTimePassing={setTimePassing}
         moveType={moveType}

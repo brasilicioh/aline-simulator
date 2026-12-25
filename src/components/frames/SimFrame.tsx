@@ -1,16 +1,26 @@
-import type { RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
+import { MdSwapHoriz } from "react-icons/md";
 
 import { PositionTimeChart } from "@charts/PositionTimeChart";
 import { SpeedTimeChart } from "@charts/SpeedTimeChart";
 
+import { useDrag } from "@hooks/useDrag";
+
 import { calculateMUVPosition, calculateMUVSpeed } from "@muv/formulas";
 
 import { AlineSprite } from "@sprites/AlineSprite";
-import { getFacing, getRunFrame } from "@sprites/motion";
+import {
+  getDragFrame,
+  getFacing,
+  getRunFrame,
+  type Facing,
+} from "@sprites/motion";
 
+import type { TrackField } from "../../simulations/track";
 import type { MoveStatus } from "../../simulations/types";
+import { getDraggedPosition, getPixelsPerMeter } from "../../simulations/utils";
 
-import { formatNumber, formatPolynomial } from "@utils/format";
+import { formatNumber, formatPolynomial, formatReadout } from "@utils/format";
 import { SimControls } from "@utils/SimControls";
 import { SimReadout } from "@utils/SimReadout";
 import { SimWarning } from "@utils/SimWarning";
@@ -25,14 +35,12 @@ interface SimProps {
   acceleration?: number;
   setAcceleration?: (acceleration: number) => void;
 
+  // pista e posição de Aline nela
   startPosition: number;
-  setStartPosition: (startPosition: number) => void;
-
   initialPosition: number;
-  setInitialPosition: (initialPosition: number) => void;
-
   finalPosition: number;
-  setFinalPosition: (finalPosition: number) => void;
+  editTrack: (field: TrackField, value: number) => void;
+  startEdit: () => void;
 
   timePassing: number;
   setTimePassing?: (timePassing: number) => void;
@@ -71,11 +79,10 @@ export default function SimFrame({
   acceleration = 0,
   setAcceleration,
   startPosition,
-  setStartPosition,
   initialPosition,
-  setInitialPosition,
   finalPosition,
-  setFinalPosition,
+  editTrack,
+  startEdit,
   timePassing,
   moveType,
 
@@ -102,7 +109,7 @@ export default function SimFrame({
   const disabledInputs = moveType !== "start";
 
   const totalDistance = finalPosition - startPosition;
-  const zoom = 300 / (1 + Math.log10(totalDistance + 8));
+  const zoom = 300 / (1 + Math.log10(Math.max(0, totalDistance) + 8));
 
   // sem duração válida (ex.: velocidade zero), o gráfico usa um eixo de 1 s
   const chartTime = Number.isFinite(duration) && duration > 0 ? duration : 1;
@@ -115,6 +122,38 @@ export default function SimFrame({
     timePassing,
   );
   const currentSpeed = calculateMUVSpeed(speed, acceleration, timePassing);
+
+  // de onde Aline saiu e para que lado ela olha enquanto é arrastada
+  const dragStartRef = useRef(initialPosition);
+  const [dragFacing, setDragFacing] = useState<Facing>("right");
+
+  const { isDragging, dragProps } = useDrag({
+    disabled: disabledInputs,
+    onStart() {
+      dragStartRef.current = initialPosition;
+      startEdit();
+    },
+    onMove(distanceX) {
+      if (!screenRef.current || !imageRef.current || totalDistance <= 0) return;
+
+      const position = getDraggedPosition({
+        from: dragStartRef.current,
+        distancePx: distanceX,
+        pixelsPerMeter: getPixelsPerMeter(
+          startPosition,
+          finalPosition,
+          screenRef.current.clientWidth,
+          imageRef.current.offsetWidth,
+        ),
+        min: startPosition,
+        max: finalPosition,
+      });
+      if (position === initialPosition) return;
+
+      setDragFacing(position < initialPosition ? "left" : "right");
+      editTrack("initialPosition", position);
+    },
+  });
 
   const controls = (
     <SimControls
@@ -132,37 +171,62 @@ export default function SimFrame({
     <div className="w-full h-dvh bg-[#0D1117] overflow-x-hidden">
       <div className="flex flex-col lg:grid lg:grid-cols-1 lg:grid-rows-2 lg:h-full">
         <div className="flex flex-col justify-center items-center h-72 shrink-0 lg:h-auto">
-          <div className="h-[90%] w-[95%] border-black border-4 border-bs-gray-600 border-s-gray-600 flex items-center justify-center relative">
+          <div className="h-[90%] w-[95%] border-black border-4 border-bs-gray-600 border-s-gray-600 flex items-center justify-center relative [container-type:size]">
             {/* <h3 className="text-white bg-blue-800 size-full">AlineSim$~ Connection Terminated ▋</h3> */}
             <div
               ref={screenRef}
               className="bg-[url('@assets/landscape.jpeg')] bg-cover bg-center size-full bg-repeat-x"
               style={{
-                backgroundSize: `max(${zoom.toString()}%, 40rem)`,
+                // a imagem é 2,5 vezes mais larga que alta: com essa largura mínima,
+                // ela sempre cobre a altura toda da pista
+                backgroundSize: `max(${zoom.toString()}%, 250cqh)`,
               }}
             >
-              <div ref={imageRef} className="absolute left-0 bottom-10">
+              <div
+                ref={imageRef}
+                {...dragProps}
+                title={
+                  disabledInputs ? undefined : "Arraste para mudar a posição"
+                }
+                className={
+                  "group absolute left-0 bottom-10 touch-pan-y" +
+                  (disabledInputs
+                    ? ""
+                    : " cursor-grab hover:brightness-110 active:cursor-grabbing active:brightness-125")
+                }
+              >
+                {!disabledInputs && (
+                  <MdSwapHoriz className="absolute -top-5 left-1/2 size-6 -translate-x-1/2 rounded-full bg-blue-700 p-0.5 text-white group-hover:bg-blue-500 group-active:bg-blue-950" />
+                )}
                 <AlineSprite
-                  pose={isRunning ? "run" : "idle"}
-                  frame={getRunFrame(speed, acceleration, timePassing)}
-                  facing={getFacing(speed, acceleration, timePassing)}
+                  pose={isRunning || isDragging ? "run" : "idle"}
+                  frame={
+                    isDragging
+                      ? getDragFrame(initialPosition, totalDistance)
+                      : getRunFrame(speed, acceleration, timePassing)
+                  }
+                  facing={
+                    isDragging
+                      ? dragFacing
+                      : getFacing(speed, acceleration, timePassing)
+                  }
                 />
               </div>
 
-              <div className="absolute inset-x-0 top-0 flex flex-col items-center gap-2">
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2">
                 <SimReadout
                   items={[
                     {
                       label: "Tempo",
-                      value: `${formatNumber(timePassing, 3, 3)} s`,
+                      value: `${formatReadout(timePassing, 3)} s`,
                     },
                     {
                       label: "Posição",
-                      value: `${formatNumber(currentPosition, 2, 2)} m`,
+                      value: `${formatReadout(currentPosition)} m`,
                     },
                     {
                       label: "Velocidade",
-                      value: `${formatNumber(currentSpeed, 2, 2)} m/s`,
+                      value: `${formatReadout(currentSpeed)} m/s`,
                     },
                   ]}
                 />
@@ -232,9 +296,13 @@ export default function SimFrame({
               <SliderControl
                 label="Posição de Aline (m)"
                 value={initialPosition}
-                onChange={setInitialPosition}
-                min={-50}
-                max={50}
+                onChange={(value) => {
+                  editTrack("initialPosition", value);
+                }}
+                onEditStart={startEdit}
+                // a barra alcança a pista toda, mesmo quando ela é maior que o normal
+                min={Math.min(-50, Math.floor(startPosition / 5) * 5)}
+                max={Math.max(50, Math.ceil(finalPosition / 5) * 5)}
                 step={5}
                 disabled={disabledInputs}
               />
@@ -244,7 +312,10 @@ export default function SimFrame({
               <SliderControl
                 label="Início da pista (m)"
                 value={startPosition}
-                onChange={setStartPosition}
+                onChange={(value) => {
+                  editTrack("startPosition", value);
+                }}
+                onEditStart={startEdit}
                 min={-50}
                 max={0}
                 step={5}
@@ -256,7 +327,10 @@ export default function SimFrame({
               <SliderControl
                 label="Fim da pista (m)"
                 value={finalPosition}
-                onChange={setFinalPosition}
+                onChange={(value) => {
+                  editTrack("finalPosition", value);
+                }}
+                onEditStart={startEdit}
                 min={0}
                 max={50}
                 step={5}
@@ -264,7 +338,13 @@ export default function SimFrame({
               />
             </div>
 
-            <div className="bg-black flex flex-col rounded-xl justify-center gap-3 items-center border-white border-2 text-white min-w-0">
+            {/* no celular, os botões do MRU ficam logo abaixo da pista */}
+            <div
+              className={
+                "bg-black flex flex-col rounded-xl justify-center gap-3 items-center border-white border-2 text-white min-w-0" +
+                (isMUV ? "" : " max-lg:order-first")
+              }
+            >
               {velocityGraphData ? (
                 <SpeedTimeChart
                   title={`V(t) = ${formatPolynomial([speed, acceleration])}`}

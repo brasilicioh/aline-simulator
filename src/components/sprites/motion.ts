@@ -29,6 +29,12 @@ export function getRunFrame(speed: number, acceleration: number, time: number) {
   return Math.floor(BASE_FPS * time + FPS_PER_SPEED * distance) % RUN_FRAMES;
 }
 
+// arrastando Aline, ela dá um passo a cada 1% da pista
+export function getDragFrame(position: number, trackLength: number) {
+  const steps = Math.abs(Math.round((position / trackLength) * 100));
+  return steps % RUN_FRAMES;
+}
+
 export function getFacing(
   speed: number,
   acceleration: number,

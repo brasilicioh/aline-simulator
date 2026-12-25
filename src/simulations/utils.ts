@@ -43,14 +43,34 @@ export function validateTrack(startPosition: number, finalPosition: number) {
   return "";
 }
 
-export function validateObjectPosition(
-  position: number,
-  startPosition: number,
-  finalPosition: number,
-) {
-  if (position < startPosition || position > finalPosition)
-    return `Aline deve estar dentro da pista, entre ${startPosition.toString()} m e ${finalPosition.toString()} m.`;
-  return "";
+// arredonda para cima até um número fácil de ler: 1, 2 ou 5 seguido de zeros
+export function roundUpNicely(value: number) {
+  const magnitude = 10 ** Math.floor(Math.log10(value));
+  const multiple = [1, 2, 5].find((item) => item * magnitude >= value) ?? 10;
+  return multiple * magnitude;
+}
+
+type DraggedPositionProps = {
+  from: number; // posição em que Aline estava, em metros
+  distancePx: number; // quanto ela foi arrastada, em pixels
+  pixelsPerMeter: number;
+  min: number;
+  max: number;
+};
+
+// posição para onde Aline foi arrastada, em passos de cerca de 1% da escala,
+// para cair em valores redondos em vez de 12,3847 m
+export function getDraggedPosition({
+  from,
+  distancePx,
+  pixelsPerMeter,
+  min,
+  max,
+}: DraggedPositionProps) {
+  const step = roundUpNicely((max - min) / 100);
+  const position = from + distancePx / pixelsPerMeter;
+  const rounded = Number((Math.round(position / step) * step).toPrecision(12));
+  return clampToTrack(rounded, min, max);
 }
 
 type RenderPositionProps = {
@@ -92,7 +112,7 @@ export function renderPosition({
 type RenderHeightProps = {
   image: HTMLElement | null;
   height: number;
-  initialHeight: number;
+  sceneHeight: number; // altura do topo da cena, em metros
   trackHeight: number;
 };
 
@@ -100,20 +120,24 @@ type RenderHeightProps = {
 export function renderHeight({
   image,
   height,
-  initialHeight,
+  sceneHeight,
   trackHeight,
 }: RenderHeightProps) {
   if (!image) return;
 
   const pixelsPerMeter = getPixelsPerMeter(
     0,
-    initialHeight,
+    sceneHeight,
     trackHeight,
     image.offsetHeight,
   );
-  // na tela, os pixels crescem para baixo: conta o quanto já caiu
-  const fallenPx = metersToPixels(initialHeight, height, pixelsPerMeter);
-  image.style.transform = `translateY(${fallenPx.toString()}px)`;
+  // na tela, os pixels crescem para baixo: conta a partir do topo da cena
+  const distancePx = metersToPixels(
+    sceneHeight,
+    clampToTrack(height, 0, sceneHeight),
+    pixelsPerMeter,
+  );
+  image.style.transform = `translateY(${distancePx.toString()}px)`;
 }
 
 type VerifyProps = {
@@ -121,7 +145,6 @@ type VerifyProps = {
   acceleration?: number; // só existe no MUV
   startPosition: number;
   finalPosition: number;
-  initialPosition: number;
   duration: number;
 };
 
@@ -131,7 +154,6 @@ export function verifyValues({
   acceleration,
   startPosition,
   finalPosition,
-  initialPosition,
   duration,
 }: VerifyProps) {
   if (speed === 0 && acceleration === undefined)
@@ -139,12 +161,10 @@ export function verifyValues({
   if (speed === 0 && acceleration === 0)
     return "Velocidade e aceleração não podem ser zero ao mesmo tempo: Aline não sairia do lugar.";
 
-  const positionError =
-    validateTrack(startPosition, finalPosition) ||
-    validateObjectPosition(initialPosition, startPosition, finalPosition);
-  if (positionError) return positionError;
+  const trackError = validateTrack(startPosition, finalPosition);
+  if (trackError) return trackError;
 
   if (duration === 0)
-    return `Aline já está no destino. Mude a posição dela ou o sinal da ${speed === 0 ? "aceleração" : "velocidade"}.`;
+    return `Aline já está no destino. Aumente a pista, mude a posição dela ou o sinal da ${speed === 0 ? "aceleração" : "velocidade"}.`;
   return "";
 }

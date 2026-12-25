@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAnimation } from "@animation";
 import { useResize } from "@hooks/useResize";
+import { useTrack } from "@hooks/useTrack";
 
 import {
   pauseMUVAnimation,
@@ -27,9 +28,19 @@ export function MUVSimulator() {
   // estados obtidos via entrada
   const [acceleration, setAcceleration] = useState<number>(2);
   const [speed, setSpeed] = useState<number>(10);
-  const [initialPosition, setInitialPosition] = useState<number>(-50);
-  const [startPosition, setStartPosition] = useState<number>(-50);
-  const [finalPosition, setFinalPosition] = useState<number>(50);
+
+  // pista e posição de Aline: ao mudar uma, a outra se ajusta
+  const {
+    startPosition,
+    initialPosition,
+    finalPosition,
+    editTrack,
+    startEdit,
+  } = useTrack({
+    startPosition: -50,
+    initialPosition: -50,
+    finalPosition: 50,
+  });
 
   // estado que guarda quanto tempo de animação se passou
   const [timePassing, setTimePassing] = useState<number>(0);
@@ -88,7 +99,6 @@ export function MUVSimulator() {
     acceleration,
     startPosition,
     finalPosition,
-    initialPosition,
     duration,
   });
 
@@ -171,11 +181,10 @@ export function MUVSimulator() {
       acceleration={acceleration}
       setAcceleration={setAcceleration}
       startPosition={startPosition}
-      setStartPosition={setStartPosition}
       initialPosition={initialPosition}
-      setInitialPosition={setInitialPosition}
       finalPosition={finalPosition}
-      setFinalPosition={setFinalPosition}
+      editTrack={editTrack}
+      startEdit={startEdit}
       timePassing={timePassing}
       setTimePassing={setTimePassing}
       moveType={moveType}

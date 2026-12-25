@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAnimation } from "@animation";
+import { useFallHeight } from "@hooks/useFallHeight";
 import { useResize } from "@hooks/useResize";
 
 import {
@@ -11,6 +12,7 @@ import {
 import { BODIES, EARTH, type Body } from "@ql/bodies";
 import { calculateQLDuration, calculateQLHeight } from "@ql/formulas";
 import { buildQLHeightGraphData, buildQLSpeedGraphData } from "@ql/graph";
+import { verifyFall } from "@ql/scene";
 
 import type { MoveStatus } from "../types";
 import { getGraphTime, renderHeight } from "../utils";
@@ -22,7 +24,14 @@ export function QLSimulator() {
   const [moveType, setMoveType] = useState<MoveStatus>("start");
 
   // estados obtidos via entrada
-  const [initialHeight, setInitialHeight] = useState<number>(100);
+  const {
+    initialHeight,
+    sceneHeight,
+    startEdit,
+    changeHeight,
+    dragHeight,
+    finishDrag,
+  } = useFallHeight(80, 100);
   const [gravity, setGravity] = useState<number>(EARTH.gravity);
   const [body, setBody] = useState<Body>(EARTH);
 
@@ -57,7 +66,7 @@ export function QLSimulator() {
     renderHeight({
       image: imageRef.current,
       height,
-      initialHeight,
+      sceneHeight,
       trackHeight: screenRef.current?.clientHeight ?? 0,
     });
   };
@@ -70,6 +79,9 @@ export function QLSimulator() {
     setBody(newBody);
     setGravity(newBody.gravity);
   };
+
+  // motivo que impede o início, mostrado na tela (vazio quando está tudo certo)
+  const error = verifyFall(initialHeight, gravity);
 
   // função utilitária que roda o movimento a partir de um progresso (0-1)
   const runAnimation = (initialProgress: number) => {
@@ -92,6 +104,7 @@ export function QLSimulator() {
 
   // função utilitária de animação do início
   const startAnimation = () => {
+    if (error) return;
     runAnimation(0);
   };
 
@@ -119,16 +132,16 @@ export function QLSimulator() {
     setMoveType("start");
   };
 
-  // hook que coloca Aline no alto da tela conforme entradas
+  // hook que coloca Aline na altura inicial conforme entradas
   useEffect(() => {
     if (moveType !== "start") return;
     renderHeight({
       image: imageRef.current,
       height: initialHeight,
-      initialHeight,
+      sceneHeight,
       trackHeight: screenRef.current?.clientHeight ?? 0,
     });
-  }, [moveType, initialHeight]);
+  }, [moveType, initialHeight, sceneHeight]);
 
   // mantém Aline na altura certa quando a janela muda de tamanho
   useResize(screenRef, () => {
@@ -140,7 +153,11 @@ export function QLSimulator() {
   return (
     <QLSimFrame
       initialHeight={initialHeight}
-      setInitialHeight={setInitialHeight}
+      sceneHeight={sceneHeight}
+      startEdit={startEdit}
+      changeHeight={changeHeight}
+      dragHeight={dragHeight}
+      finishDrag={finishDrag}
       gravity={gravity}
       setGravity={setGravity}
       body={body}
@@ -156,6 +173,7 @@ export function QLSimulator() {
       heightGraphData={heightGraphData}
       speedGraphData={speedGraphData}
       duration={duration}
+      error={error}
     />
   );
 }

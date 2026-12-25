@@ -1,168 +1,151 @@
-import { QLSimFrame } from "@frames/QLSimFrame";
-
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAnimation } from "@animation";
+import { useResize } from "@hooks/useResize";
 
-import { renderPosition } from "@ql/../utils";
-import type { MoveStatus } from "@ql/../types";
 import {
-  pauseMUVAnimation,
-  resetMUVAnimation,
-  startMUVAnimation,
+  pauseQLAnimation,
+  resetQLAnimation,
+  startQLAnimation,
 } from "@ql/animate";
-import { calculateMUVDuration, calculateMUVFinalSpeed } from "@ql/formulas";
-import { buildMUVGraphData, buildMUVVelocityGraphData } from "@ql/graph";
+import { BODIES, EARTH, type Body } from "@ql/bodies";
+import { calculateQLDuration, calculateQLHeight } from "@ql/formulas";
+import { buildQLHeightGraphData, buildQLSpeedGraphData } from "@ql/graph";
+
+import type { MoveStatus } from "../types";
+import { getGraphTime, renderHeight } from "../utils";
+
+import { QLSimFrame } from "@frames/QLSimFrame";
 
 export function QLSimulator() {
-  return (
-    <div className="bg-gray-800 flex flex-col gap-3 items-center min-h-screen">
-      <p className="text-4xl font-semibold text-center">Em desenvolvimento</p>
-    </div>
-  );
-
-  const [gravity, setGravity] = useState<number>(10);
-  const [speed, setSpeed] = useState<number>(0);
-  const [initialPosition, setInitialPosition] = useState<number>(100);
-  const [startPosition, setStartPosition] = useState<number>(100);
-  const [finalPosition, setFinalPosition] = useState<number>(0);
-
+  // estado que define o tipo de movimento atual da imagem
   const [moveType, setMoveType] = useState<MoveStatus>("start");
+
+  // estados obtidos via entrada
+  const [initialHeight, setInitialHeight] = useState<number>(100);
+  const [gravity, setGravity] = useState<number>(EARTH.gravity);
+  const [body, setBody] = useState<Body>(EARTH);
+
+  // estado que guarda quanto tempo de animação se passou
   const [timePassing, setTimePassing] = useState<number>(0);
 
-  const imageRef = useRef<HTMLImageElement>(null);
+  // tempo que Aline leva para chegar ao chão
+  const duration = calculateQLDuration(initialHeight, gravity);
+
+  // dados que montam os gráficos
+  const graphTime = getGraphTime(timePassing, moveType);
+  const heightGraphData = useMemo(
+    () => buildQLHeightGraphData(initialHeight, gravity, graphTime),
+    [initialHeight, gravity, graphTime],
+  );
+  const speedGraphData = useMemo(
+    () => buildQLSpeedGraphData(gravity, graphTime),
+    [gravity, graphTime],
+  );
+
+  // referências usadas para, respectivamente:
+  // informações do corpo; delimitação da área de queda; progresso (0-1) de movimentação até o fim
+  const imageRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
 
+  // constante que guarda as funções de movimento
   const animation = useAnimation();
-  const targetPosition = speed >= 0 ? finalPosition : startPosition;
-  const maxSpeed =
-    calculateMUVFinalSpeed(speed, gravity, targetPosition - initialPosition) |
-    0;
 
-  const duration = calculateMUVDuration(
-    initialPosition,
-    targetPosition,
-    speed,
-    gravity,
-  );
-
-  const positionGraphData = buildMUVGraphData(
-    initialPosition,
-    speed,
-    gravity,
-    timePassing,
-  );
-
-  const velocityGraphData = buildMUVVelocityGraphData(
-    speed,
-    gravity,
-    timePassing,
-  );
-
-  const renderAnimatedPosition = (position: number) => {
-    renderPosition({
+  // função utilitária de renderização
+  const renderAnimatedHeight = (height: number) => {
+    renderHeight({
       image: imageRef.current,
-      positionInMeters: position,
-      startPosition,
-      finalPosition,
-      trackWidth: screenRef.current?.clientWidth ?? 0,
+      height,
+      initialHeight,
+      trackHeight: screenRef.current?.clientHeight ?? 0,
     });
   };
 
-  const startAnimation = () => {
-    if (!Number.isFinite(duration) || duration <= 0) {
-      alert("Não foi possível iniciar com os valores atuais.");
-      return;
-    }
+  // escolher um astro muda o cenário e a gravidade
+  const changeBody = (id: string) => {
+    const newBody = BODIES.find((item) => item.id === id);
+    if (!newBody) return;
 
+    setBody(newBody);
+    setGravity(newBody.gravity);
+  };
+
+  // função utilitária que roda o movimento a partir de um progresso (0-1)
+  const runAnimation = (initialProgress: number) => {
     setMoveType("moving");
 
-    startMUVAnimation({
+    startQLAnimation({
       animation,
       duration,
-      initialPosition,
-      initialSpeed: speed,
-      acceleration: gravity,
-      targetPosition,
-      startPosition,
-      finalPosition,
+      initialHeight,
+      gravity,
+      initialProgress,
       progressRef,
       setTimePassing,
-      onPositionChange: renderAnimatedPosition,
+      onHeightChange: renderAnimatedHeight,
       onFinish() {
         setMoveType("end");
       },
     });
   };
 
+  // função utilitária de animação do início
+  const startAnimation = () => {
+    runAnimation(0);
+  };
+
+  // função utilitária de parada
   const pauseAnimation = () => {
-    pauseMUVAnimation(animation);
+    pauseQLAnimation(animation);
     setMoveType("paused");
   };
 
+  // função utilitária de continuação de movimento caso tenha parado
   const continueAnimation = () => {
-    if (!Number.isFinite(duration) || duration <= 0) {
-      alert("Não foi possível continuar com os valores atuais.");
-      return;
-    }
-
-    setMoveType("moving");
-
-    startMUVAnimation({
-      animation,
-      duration,
-      initialPosition,
-      initialSpeed: speed,
-      acceleration: gravity,
-      targetPosition,
-      startPosition,
-      finalPosition,
-      initialProgress: progressRef.current,
-      progressRef,
-      setTimePassing,
-      onPositionChange: renderAnimatedPosition,
-      onFinish() {
-        setMoveType("end");
-      },
-    });
+    runAnimation(progressRef.current);
   };
 
+  // função utilitária para voltar ao início
   const resetAnimation = () => {
-    resetMUVAnimation({
+    resetQLAnimation({
       animation,
       progressRef,
       setTimePassing,
-      onResetPosition() {
-        renderAnimatedPosition(initialPosition);
+      onResetHeight() {
+        renderAnimatedHeight(initialHeight);
       },
     });
     setMoveType("start");
   };
 
+  // hook que coloca Aline no alto da tela conforme entradas
   useEffect(() => {
     if (moveType !== "start") return;
-    renderPosition({
+    renderHeight({
       image: imageRef.current,
-      positionInMeters: initialPosition,
-      startPosition,
-      finalPosition,
-      trackWidth: screenRef.current?.clientWidth ?? 0,
+      height: initialHeight,
+      initialHeight,
+      trackHeight: screenRef.current?.clientHeight ?? 0,
     });
-  }, [moveType, initialPosition, startPosition, finalPosition]);
+  }, [moveType, initialHeight]);
+
+  // mantém Aline na altura certa quando a janela muda de tamanho
+  useResize(screenRef, () => {
+    renderAnimatedHeight(
+      calculateQLHeight(initialHeight, gravity, timePassing),
+    );
+  });
 
   return (
     <QLSimFrame
-      speed={speed}
-      setSpeed={setSpeed}
+      initialHeight={initialHeight}
+      setInitialHeight={setInitialHeight}
       gravity={gravity}
       setGravity={setGravity}
-      startPosition={startPosition}
-      setStartPosition={setStartPosition}
-      finalPosition={finalPosition}
-      setFinalPosition={setFinalPosition}
+      body={body}
+      changeBody={changeBody}
       timePassing={timePassing}
-      setTimePassing={setTimePassing}
       moveType={moveType}
       screenRef={screenRef}
       imageRef={imageRef}
@@ -170,11 +153,9 @@ export function QLSimulator() {
       pauseAnimation={pauseAnimation}
       continueAnimation={continueAnimation}
       resetAnimation={resetAnimation}
-      graphData={positionGraphData}
-      velocityGraphData={velocityGraphData}
+      heightGraphData={heightGraphData}
+      speedGraphData={speedGraphData}
       duration={duration}
-      maxSpeed={maxSpeed}
-      minSpeed={speed}
     />
   );
 }

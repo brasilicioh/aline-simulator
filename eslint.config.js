@@ -6,13 +6,7 @@ import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 
 export default defineConfig([
-  globalIgnores([
-    "dist",
-    "node_modules",
-    // TODO: remover quando a Queda Livre for reativada
-    "src/simulations/ql",
-    "src/components/frames/QLSimFrame.tsx",
-  ]),
+  globalIgnores(["dist", "node_modules"]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

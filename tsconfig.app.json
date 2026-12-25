@@ -34,7 +34,5 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
-  // TODO: remover quando a Queda Livre for reativada
-  "exclude": ["src/simulations/ql", "src/components/frames/QLSimFrame.tsx"]
+  "include": ["src"]
 }

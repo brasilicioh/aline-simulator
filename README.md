@@ -30,6 +30,8 @@ Simulador educativo de cinemática que permite calcular e visualizar movimentos 
 - **MUV:** posição e velocidade em função do tempo, inclusive quando Aline freia, para e volta.
 - **Queda Livre:** tempo de queda, altura e velocidade, com altura e gravidade configuráveis e dez astros prontos, da Lua ao Sol.
 - Nas três simulações: animação em tempo real, valores do instante atual, gráficos com a função horária e botões de iniciar, pausar, continuar e reiniciar.
+- Aline pode ser arrastada com o mouse ou o dedo para mudar a posição inicial (MRU e MUV) ou a altura (Queda Livre).
+- As barras cobrem os valores mais comuns; os campos de texto aceitam números de até 1 milhão. A pista cresce sozinha para caber Aline.
 - Interface web leve, que funciona no computador e no celular.
 
 ## Fórmulas
@@ -100,10 +102,11 @@ src/
 │  ├─ frames/       telas das simulações (MRU e MUV usam a mesma)
 │  ├─ sprites/      Aline animada
 │  └─ utils/        botões, controles, avisos e formatação de números
-├─ hooks/           controle da animação e do tamanho da tela
+├─ hooks/           animação, arraste, pista e altura de Aline
 ├─ pages/           menu e créditos
 └─ simulations/
    ├─ mru/  muv/  ql/
+   ├─ track.ts      ajuste entre a pista e a posição de Aline
    └─ utils.ts      validações e conversão de metros para pixels
 ```
 

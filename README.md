@@ -154,7 +154,6 @@ Outros comandos:
 npm test         # testes automatizados
 npm run lint     # verificação do código
 npm run build    # gera a versão final em dist/
-npm run deploy   # publica a pasta dist/ no GitHub Pages (rode o build antes)
 ```
 
 Requer Node.js 22.12 (ou outra 22 mais nova), 24, ou 26 em diante.

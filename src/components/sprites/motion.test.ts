@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { getDistanceTravelled, getFacing, getRunFrame } from "./motion";
+import {
+  getDistanceTravelled,
+  getDragFrame,
+  getFacing,
+  getRunFrame,
+} from "./motion";
 
 describe("getDistanceTravelled", () => {
   it("é v·t no MRU, em qualquer sentido", () => {
@@ -34,5 +39,14 @@ describe("getRunFrame", () => {
       expect(frame).toBeGreaterThanOrEqual(0);
       expect(frame).toBeLessThan(8);
     }
+  });
+});
+
+describe("getDragFrame", () => {
+  it("avança um quadro a cada 1% da pista e recomeça no oitavo", () => {
+    expect(getDragFrame(0, 100)).toBe(0);
+    expect(getDragFrame(3, 100)).toBe(3);
+    expect(getDragFrame(8, 100)).toBe(0);
+    expect(getDragFrame(-3, 100)).toBe(3);
   });
 });

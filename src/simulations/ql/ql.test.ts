@@ -7,6 +7,7 @@ import {
   calculateQLSpeed,
 } from "@ql/formulas";
 import { buildQLHeightGraphData, buildQLSpeedGraphData } from "@ql/graph";
+import { fitScene, verifyFall } from "@ql/scene";
 
 // exemplo com contas fáceis: 80 m de altura e g = 10 m/s²
 describe("fórmulas da queda livre", () => {
@@ -51,6 +52,38 @@ describe("astros", () => {
     expect(fallTime("moon")).toBeGreaterThan(fallTime("earth"));
     expect(fallTime("earth")).toBeGreaterThan(fallTime("jupiter"));
     expect(fallTime("jupiter")).toBeGreaterThan(fallTime("sun"));
+  });
+});
+
+describe("fitScene", () => {
+  it("não mexe na cena enquanto a queda aparece bem", () => {
+    expect(fitScene(100, 80)).toBe(100);
+    expect(fitScene(100, 25)).toBe(100);
+  });
+
+  it("cresce quando Aline passa do topo", () => {
+    expect(fitScene(100, 101)).toBe(200);
+    expect(fitScene(100, 1500)).toBe(2000);
+  });
+
+  it("se aproxima do chão quando Aline fica baixa demais", () => {
+    expect(fitScene(100, 12)).toBe(20);
+    expect(fitScene(100, 1)).toBe(1);
+  });
+
+  it("ignora alturas inválidas", () => {
+    expect(fitScene(100, 0)).toBe(100);
+    expect(fitScene(100, -5)).toBe(100);
+  });
+});
+
+describe("verifyFall", () => {
+  it("só reclama de altura ou gravidade sem sentido", () => {
+    expect(verifyFall(80, 9.8)).toBe("");
+    expect(verifyFall(123456, 0.001)).toBe("");
+    expect(verifyFall(0, 9.8)).toContain("altura");
+    expect(verifyFall(-3, 9.8)).toContain("altura");
+    expect(verifyFall(80, 0)).toContain("gravidade");
   });
 });
 

@@ -4,8 +4,8 @@ export function MainPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="w-full h-screen grid grid-cols-1 grid-rows-[35%_1fr] md:grid-cols-2 md:grid-rows-1 bg-[#0D1117]">
-      <div className="relative w-full h-full bg-[url(./assets/aline.png)] bg-cover bg-center bg-no-repeat">
+    <div className="w-full h-dvh grid grid-cols-1 grid-rows-[35%_1fr] md:grid-cols-2 md:grid-rows-1 bg-[#0D1117]">
+      <div className="relative w-full h-full bg-[url(./assets/aline.jpeg)] bg-cover bg-center bg-no-repeat">
         <div className="absolute inset-0 bg-linear-to-b md:bg-linear-to-r from-transparent via-transparent to-[#0D1117]" />
       </div>
 
@@ -42,7 +42,7 @@ export function MainPage() {
               }}
               className="border-white border-double rounded-xl flex items-center group justify-center gap-1 border-4 w-[80%] h-15 font-semibold text-white cursor-pointer hover:scale-102 bg-black"
             >
-              <p>Movimento Retilíneo Variado</p>
+              <p>Movimento Uniformemente Variado</p>
               <p className="invisible group-hover:visible animate-[piscar-seco_0.8s_steps(1,end)_infinite] font-bold self-center">
                 .
               </p>
@@ -64,15 +64,16 @@ export function MainPage() {
           <hr className="text-white w-[75%] mb-5 md:mb-10" />
         </div>
 
-        <div className="flex h-20">
-          <p
+        <div className="flex h-20 items-start">
+          <button
+            type="button"
             className="text-white font-semibold text-xl cursor-pointer hover:text-blue-500"
             onClick={() => {
               void navigate("/credits");
             }}
           >
             Créditos
-          </p>
+          </button>
         </div>
       </div>
     </div>

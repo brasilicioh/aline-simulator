@@ -20,6 +20,9 @@ export function Credits() {
           ___
         </p>
         <button
+          type="button"
+          title="Voltar ao Menu"
+          aria-label="Voltar ao Menu"
           className="absolute right-1 text-white flex justify-center p-2 w-10 cursor-pointer rounded-xl hover:bg-blue-900"
           onClick={() => {
             void navigate("/");

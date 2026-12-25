@@ -4,7 +4,7 @@ type UseAnimationParams = {
   duration: number;
   initialProgress?: number;
   onFrame: (elapsedSeconds: number, progress: number) => void;
-  onFinish: () => void;
+  onFinish?: () => void;
 };
 
 export function useAnimation() {
@@ -46,7 +46,7 @@ export function useAnimation() {
 
       if (progress >= 1) {
         animationRef.current = null;
-        onFinish();
+        onFinish?.();
         return;
       }
       animationRef.current = requestAnimationFrame(animate);

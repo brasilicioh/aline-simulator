@@ -5,14 +5,15 @@ import { useFallHeight } from "@hooks/useFallHeight";
 import { useResize } from "@hooks/useResize";
 
 import {
+  leaveScene,
   pauseQLAnimation,
   resetQLAnimation,
   startQLAnimation,
 } from "@ql/animate";
-import { BODIES, EARTH, type Body } from "@ql/bodies";
+import { BODIES, CUSTOM, EARTH, type Place } from "@ql/bodies";
 import { calculateQLDuration, calculateQLHeight } from "@ql/formulas";
 import { buildQLHeightGraphData, buildQLSpeedGraphData } from "@ql/graph";
-import { verifyFall } from "@ql/scene";
+import { getExitHeight, getFinalHeight, verifyFall } from "@ql/scene";
 
 import type { MoveStatus } from "../types";
 import { getGraphTime, renderHeight } from "../utils";
@@ -26,23 +27,28 @@ export function QLSimulator() {
   // estados obtidos via entrada
   const {
     initialHeight,
+    gravity,
     sceneHeight,
     startEdit,
     changeHeight,
+    changeGravity,
     dragHeight,
     finishDrag,
-  } = useFallHeight(80, 100);
-  const [gravity, setGravity] = useState<number>(EARTH.gravity);
-  const [body, setBody] = useState<Body>(EARTH);
+  } = useFallHeight(80, EARTH.gravity);
+  const [place, setPlace] = useState<Place>(EARTH);
 
   // estado que guarda quanto tempo de animação se passou
   const [timePassing, setTimePassing] = useState<number>(0);
 
-  // tempo que Aline leva para chegar ao chão
-  const duration = calculateQLDuration(initialHeight, gravity);
+  // altura em que os números param (o chão ou o topo da cena) e quanto tempo Aline leva
+  const finalHeight = getFinalHeight(gravity, sceneHeight);
+  const duration = calculateQLDuration(initialHeight, gravity, finalHeight);
+
+  // na subida, Aline segue para fora da tela, mas os números e os gráficos param no topo
+  const shownTime = timePassing > duration ? duration : timePassing;
 
   // dados que montam os gráficos
-  const graphTime = getGraphTime(timePassing, moveType);
+  const graphTime = getGraphTime(shownTime, moveType);
   const heightGraphData = useMemo(
     () => buildQLHeightGraphData(initialHeight, gravity, graphTime),
     [initialHeight, gravity, graphTime],
@@ -53,7 +59,7 @@ export function QLSimulator() {
   );
 
   // referências usadas para, respectivamente:
-  // informações do corpo; delimitação da área de queda; progresso (0-1) de movimentação até o fim
+  // informações do corpo; delimitação da área do movimento; progresso (0-1) de movimentação até o fim
   const imageRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
@@ -71,17 +77,28 @@ export function QLSimulator() {
     });
   };
 
-  // escolher um astro muda o cenário e a gravidade
-  const changeBody = (id: string) => {
-    const newBody = BODIES.find((item) => item.id === id);
-    if (!newBody) return;
+  // escolher um astro muda o cenário e a gravidade;
+  // no espaço personalizado, continua valendo a gravidade que estava
+  const changePlace = (id: string) => {
+    const body = BODIES.find((item) => item.id === id);
+    setPlace(body ?? CUSTOM);
+    if (!body) return;
 
-    setBody(newBody);
-    setGravity(newBody.gravity);
+    startEdit();
+    changeGravity(body.gravity);
+  };
+
+  // mexeu na gravidade à mão: não é mais a do astro escolhido
+  const editGravity = (newGravity: number) => {
+    // ao sair do campo sem mudar nada, chega o mesmo valor
+    if (newGravity === gravity) return;
+
+    setPlace(CUSTOM);
+    changeGravity(newGravity);
   };
 
   // motivo que impede o início, mostrado na tela (vazio quando está tudo certo)
-  const error = verifyFall(initialHeight, gravity);
+  const error = verifyFall(initialHeight, gravity, sceneHeight);
 
   // função utilitária que roda o movimento a partir de um progresso (0-1)
   const runAnimation = (initialProgress: number) => {
@@ -91,6 +108,7 @@ export function QLSimulator() {
       animation,
       duration,
       initialHeight,
+      finalHeight,
       gravity,
       initialProgress,
       progressRef,
@@ -98,7 +116,25 @@ export function QLSimulator() {
       onHeightChange: renderAnimatedHeight,
       onFinish() {
         setMoveType("end");
+        if (gravity < 0) riseOutOfScreen();
       },
+    });
+  };
+
+  // função utilitária que leva Aline do topo da cena para fora da tela
+  const riseOutOfScreen = () => {
+    leaveScene({
+      animation,
+      duration,
+      exitDuration: calculateQLDuration(
+        initialHeight,
+        gravity,
+        getExitHeight(sceneHeight),
+      ),
+      initialHeight,
+      gravity,
+      setTimePassing,
+      onHeightChange: renderAnimatedHeight,
     });
   };
 
@@ -153,16 +189,18 @@ export function QLSimulator() {
   return (
     <QLSimFrame
       initialHeight={initialHeight}
+      finalHeight={finalHeight}
       sceneHeight={sceneHeight}
       startEdit={startEdit}
       changeHeight={changeHeight}
       dragHeight={dragHeight}
       finishDrag={finishDrag}
       gravity={gravity}
-      setGravity={setGravity}
-      body={body}
-      changeBody={changeBody}
+      editGravity={editGravity}
+      place={place}
+      changePlace={changePlace}
       timePassing={timePassing}
+      shownTime={shownTime}
       moveType={moveType}
       screenRef={screenRef}
       imageRef={imageRef}

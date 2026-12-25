@@ -7,7 +7,7 @@ import { SpeedTimeChart } from "@charts/SpeedTimeChart";
 
 import { useDrag } from "@hooks/useDrag";
 
-import { BODIES, type Body } from "@ql/bodies";
+import { BODIES, CUSTOM, type Place } from "@ql/bodies";
 import { calculateQLHeight, calculateQLSpeed } from "@ql/formulas";
 
 import type { MoveStatus } from "../../simulations/types";
@@ -31,6 +31,7 @@ const FALL_FPS = 10;
 interface SimProps {
   //common data from the prop drilling
   initialHeight: number;
+  finalHeight: number; // o chão ou, com gravidade negativa, o topo da cena
   sceneHeight: number; // altura do topo da cena
   startEdit: () => void;
   changeHeight: (height: number) => void;
@@ -38,12 +39,13 @@ interface SimProps {
   finishDrag: () => void;
 
   gravity: number;
-  setGravity: (gravity: number) => void;
+  editGravity: (gravity: number) => void;
 
-  body: Body;
-  changeBody: (id: string) => void;
+  place: Place;
+  changePlace: (id: string) => void;
 
-  timePassing: number;
+  timePassing: number; // na subida, continua contando até Aline sair da tela
+  shownTime: number; // o dos números e gráficos, que para no topo da cena
   moveType: MoveStatus;
 
   //referencepoints to animate the image and div
@@ -67,16 +69,18 @@ interface SimProps {
 
 export function QLSimFrame({
   initialHeight,
+  finalHeight,
   sceneHeight,
   startEdit,
   changeHeight,
   dragHeight,
   finishDrag,
   gravity,
-  setGravity,
-  body,
-  changeBody,
+  editGravity,
+  place,
+  changePlace,
   timePassing,
+  shownTime,
   moveType,
 
   screenRef,
@@ -94,15 +98,19 @@ export function QLSimFrame({
   error,
 }: SimProps) {
   const disabledInputs = moveType !== "start";
-  const isFalling = moveType === "moving" || moveType === "paused";
+  const isMoving = moveType === "moving" || moveType === "paused";
 
-  const currentHeight = calculateQLHeight(initialHeight, gravity, timePassing);
-  const currentSpeed = calculateQLSpeed(gravity, timePassing);
+  // com gravidade negativa, Aline sobe e, passando do topo da cena, sai da tela
+  const isRising = gravity < 0;
+  const isLeaving = isRising && moveType === "end";
+
+  const currentHeight = calculateQLHeight(initialHeight, gravity, shownTime);
+  const currentSpeed = calculateQLSpeed(gravity, shownTime);
 
   // com valores inválidos, os gráficos usam eixos de 1 s, 1 m e 1 m/s
   const chartTime = error ? 1 : duration;
-  const chartHeight = initialHeight > 0 ? initialHeight : 1;
-  const chartSpeed = error ? 1 : calculateQLSpeed(gravity, duration);
+  const chartHeight = Math.max(initialHeight, finalHeight) || 1;
+  const finalSpeed = error ? 1 : calculateQLSpeed(gravity, duration);
 
   // quanto mais baixa a cena, mais perto a câmera fica do chão (de 2x até 1x)
   const zoom = Math.max(1, 2 / (1 + sceneHeight / 100));
@@ -110,9 +118,6 @@ export function QLSimFrame({
   // distância de uma altura até o topo da cena, em % (o chão é 100%)
   const getTop = (height: number) =>
     100 * (1 - Math.min(1, Math.max(0, height / sceneHeight)));
-
-  // mexeu na gravidade à mão: não é mais a do astro escolhido
-  const isCustomGravity = gravity !== body.gravity;
 
   // altura em que Aline estava ao começar a ser arrastada
   const dragStartRef = useRef(initialHeight);
@@ -137,7 +142,7 @@ export function QLSimFrame({
             screenRef.current.clientHeight,
             imageRef.current.offsetHeight,
           ),
-          min: sceneHeight / 100,
+          min: isRising ? 0 : sceneHeight / 100,
           max: sceneHeight,
         }),
       );
@@ -148,6 +153,13 @@ export function QLSimFrame({
   // quando a cena muda de escala, Aline e a ponte deslizam até o lugar novo
   const canSlide = moveType === "start" && !isDragging;
 
+  // no ar, ela cai rindo ou sobe assustada
+  const isInTheAir = isMoving || isDragging || isLeaving;
+  const airPose = isRising ? "rise" : "fall";
+
+  // o alçapão só abre para Aline cair
+  const isTrapdoorOpen = moveType !== "start" && !isRising;
+
   return (
     <div className="w-full h-dvh bg-[#0D1117] overflow-x-hidden">
       <div className="flex flex-col lg:grid lg:grid-cols-2 lg:grid-rows-1 lg:h-full">
@@ -157,12 +169,12 @@ export function QLSimFrame({
             <div
               className="absolute inset-0 bg-cover bg-bottom origin-bottom transition-transform duration-300"
               style={{
-                backgroundImage: `url("${body.background}")`,
+                backgroundImage: `url("${place.background}")`,
                 transform: `scale(${zoom.toString()})`,
               }}
             />
 
-            {/* área da queda: vai do topo da cena até o chão do cenário */}
+            {/* área do movimento: vai do topo da cena até o chão do cenário */}
             <div
               ref={screenRef}
               className="absolute inset-x-0 top-4 bottom-16 [--sprite-h:6rem] lg:[--sprite-h:8rem]"
@@ -181,20 +193,20 @@ export function QLSimFrame({
                   <div
                     className={
                       "w-10 lg:w-14 origin-top-left transition-transform" +
-                      (moveType === "start" ? "" : " rotate-90")
+                      (isTrapdoorOpen ? " rotate-90" : "")
                     }
                   />
                   <div
                     className={
                       "w-10 lg:w-14 origin-top-right transition-transform" +
-                      (moveType === "start" ? "" : " -rotate-90")
+                      (isTrapdoorOpen ? " -rotate-90" : "")
                     }
                   />
                   <div className="flex-1" />
                 </div>
 
-                {/* régua de altura */}
-                <div className="absolute right-0 inset-y-0 w-0.5 bg-white">
+                {/* régua de altura, com contorno para aparecer também no fundo branco */}
+                <div className="absolute right-0 inset-y-0 w-0.5 bg-white ring-1 ring-black/70">
                   {getTicks(0, sceneHeight).map((mark) => (
                     <div
                       key={mark}
@@ -204,7 +216,7 @@ export function QLSimFrame({
                       <span className="bg-black/70 px-1 text-xs text-white whitespace-nowrap tabular-nums">
                         {formatTick(mark)} m
                       </span>
-                      <span className="h-0.5 w-3 bg-white" />
+                      <span className="h-0.5 w-3 bg-white ring-1 ring-black/70" />
                     </div>
                   ))}
                 </div>
@@ -234,7 +246,7 @@ export function QLSimFrame({
                   <MdSwapVert className="absolute top-1/2 -right-6 size-6 -translate-y-1/2 rounded-full bg-blue-700 p-0.5 text-white group-hover:bg-blue-500 group-active:bg-blue-950" />
                 )}
                 <AlineSprite
-                  pose={isFalling || isDragging ? "fall" : "idle"}
+                  pose={isInTheAir ? airPose : "idle"}
                   frame={Math.floor(
                     isDragging ? getTop(initialHeight) : timePassing * FALL_FPS,
                   )}
@@ -248,7 +260,7 @@ export function QLSimFrame({
                 items={[
                   {
                     label: "Tempo",
-                    value: `${formatReadout(timePassing, 3)} s`,
+                    value: `${formatReadout(shownTime, 3)} s`,
                   },
                   {
                     label: "Altura",
@@ -261,6 +273,18 @@ export function QLSimFrame({
                 ]}
               />
             </div>
+
+            {isLeaving && (
+              <p
+                role="status"
+                className="absolute inset-x-0 top-1/2 mx-auto w-[min(17rem,58%)] -translate-y-1/2 rounded bg-black/80 px-3 py-2 text-center text-xs sm:text-sm text-white transition-opacity duration-500 starting:opacity-0"
+              >
+                <strong className="block">Por que Aline sai da tela?</strong>
+                Não há teto nem ar para frear a subida: ela continua, cada vez
+                mais rápido. Os números param em {formatNumber(sceneHeight)}
+                &nbsp;m, o limite dos gráficos.
+              </p>
+            )}
 
             <div className="absolute inset-x-0 bottom-0 flex justify-center">
               <SimControls
@@ -287,27 +311,25 @@ export function QLSimFrame({
                 Onde Aline vai cair
                 <select
                   className="w-full h-9 cursor-pointer bg-zinc-700 rounded px-2 text-sm hover:bg-zinc-600 active:bg-zinc-800 disabled:pointer-events-none disabled:opacity-50"
-                  value={isCustomGravity ? "custom" : body.id}
+                  value={place.id}
                   disabled={disabledInputs}
                   onChange={(e) => {
-                    changeBody(e.target.value);
+                    changePlace(e.target.value);
                   }}
                 >
-                  {isCustomGravity && (
-                    <option value="custom">Gravidade personalizada</option>
-                  )}
                   {BODIES.map(({ id, name, gravity: bodyGravity }) => (
                     <option key={id} value={id}>
                       {name} ({formatNumber(bodyGravity)} m/s²)
                     </option>
                   ))}
+                  <option value={CUSTOM.id}>{CUSTOM.name}</option>
                 </select>
               </label>
 
               <div className="grid grid-cols-2 gap-3">
                 <SliderControl
                   label="Altura inicial (m)"
-                  min={1}
+                  min={isRising ? 0 : 1}
                   max={100}
                   step={1}
                   onlyPositive
@@ -318,12 +340,12 @@ export function QLSimFrame({
                 />
                 <SliderControl
                   label="Gravidade (m/s²)"
-                  min={0.1}
+                  min={-30}
                   max={30}
                   step={0.1}
-                  onlyPositive
                   value={gravity}
-                  onChange={setGravity}
+                  onChange={editGravity}
+                  onEditStart={startEdit}
                   disabled={disabledInputs}
                 />
               </div>
@@ -332,8 +354,9 @@ export function QLSimFrame({
                 <SimWarning message={error} />
               ) : (
                 <p className="text-xs text-zinc-400 text-center">
-                  Queda ideal, sem resistência do ar.
-                  {!isCustomGravity && body.note && ` ${body.note}`}
+                  {isRising
+                    ? "Subida ideal, sem resistência do ar. A velocidade é negativa porque aponta para cima."
+                    : `Queda ideal, sem resistência do ar. ${place.note ?? ""}`}
                 </p>
               )}
             </div>
@@ -354,8 +377,8 @@ export function QLSimFrame({
                   title={`V(t) = ${formatPolynomial([0, gravity])}`}
                   data={speedGraphData}
                   maxTime={chartTime}
-                  minSpeed={0}
-                  maxSpeed={chartSpeed}
+                  minSpeed={Math.min(0, finalSpeed)}
+                  maxSpeed={Math.max(0, finalSpeed)}
                 />
               </div>
             </div>

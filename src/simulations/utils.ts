@@ -134,7 +134,8 @@ export function renderHeight({
   // na tela, os pixels crescem para baixo: conta a partir do topo da cena
   const distancePx = metersToPixels(
     sceneHeight,
-    clampToTrack(height, 0, sceneHeight),
+    // só o chão segura Aline: para cima, ela pode passar do topo e sair da tela
+    Math.max(0, height),
     pixelsPerMeter,
   );
   image.style.transform = `translateY(${distancePx.toString()}px)`;

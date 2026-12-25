@@ -8,6 +8,7 @@ type StartAnimationProps = {
   animation: AnimationController;
   duration: number;
   initialHeight: number;
+  finalHeight: number;
   gravity: number;
   initialProgress?: number;
   setTimePassing: (time: number) => void;
@@ -20,6 +21,7 @@ export function startQLAnimation({
   animation,
   duration,
   initialHeight,
+  finalHeight,
   gravity,
   initialProgress = 0,
   progressRef,
@@ -36,8 +38,38 @@ export function startQLAnimation({
       onHeightChange(calculateQLHeight(initialHeight, gravity, elapsedSeconds));
     },
     onFinish() {
-      onHeightChange(0);
+      onHeightChange(finalHeight);
       onFinish();
+    },
+  });
+}
+
+type LeaveSceneProps = {
+  animation: AnimationController;
+  duration: number;
+  exitDuration: number; // contada desde o início do movimento
+  initialHeight: number;
+  gravity: number;
+  setTimePassing: (time: number) => void;
+  onHeightChange: (height: number) => void;
+};
+
+// passando do topo da cena, nada freia Aline: ela continua na mesma conta e sai da tela
+export function leaveScene({
+  animation,
+  duration,
+  exitDuration,
+  initialHeight,
+  gravity,
+  setTimePassing,
+  onHeightChange,
+}: LeaveSceneProps) {
+  animation.start({
+    duration: exitDuration,
+    initialProgress: duration / exitDuration,
+    onFrame(elapsedSeconds) {
+      setTimePassing(elapsedSeconds);
+      onHeightChange(calculateQLHeight(initialHeight, gravity, elapsedSeconds));
     },
   });
 }

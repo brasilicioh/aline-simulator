@@ -22,7 +22,7 @@ describe("conversão de metros para pixels", () => {
 });
 
 describe("renderHeight", () => {
-  it("desce Aline do alto da tela até o chão", () => {
+  it("põe Aline na altura certa, até fora da tela", () => {
     // imagem falsa, só com o que a função usa
     const image = {
       offsetHeight: 100,
@@ -36,6 +36,12 @@ describe("renderHeight", () => {
     expect(image.style.transform).toBe("translateY(200px)");
     renderHeight({ ...scene, height: 0 });
     expect(image.style.transform).toBe("translateY(400px)");
+
+    // o chão a segura, mas nada a impede de sair por cima
+    renderHeight({ ...scene, height: -40 });
+    expect(image.style.transform).toBe("translateY(400px)");
+    renderHeight({ ...scene, height: 160 });
+    expect(image.style.transform).toBe("translateY(-400px)");
   });
 });
 

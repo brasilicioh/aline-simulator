@@ -1,16 +1,18 @@
 import idle from "@assets/sprites/aline-idle.png";
 import run from "@assets/sprites/aline-run.png";
 import fall from "@assets/sprites/aline-fall.png";
+import rise from "@assets/sprites/aline-rise.png";
 
 import type { Facing } from "@sprites/motion";
 
-export type AlinePose = "idle" | "run" | "fall";
+export type AlinePose = "idle" | "run" | "fall" | "rise";
 
 // cada folha tem quadros de 48x64 px lado a lado
 const SHEETS: Record<AlinePose, { image: string; frames: number }> = {
   idle: { image: idle, frames: 3 },
   run: { image: run, frames: 8 },
   fall: { image: fall, frames: 4 },
+  rise: { image: rise, frames: 4 },
 };
 
 type Props = {

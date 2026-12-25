@@ -28,7 +28,7 @@ Simulador educativo de cinemática que permite calcular e visualizar movimentos 
 
 - **MRU:** posição em função do tempo, com velocidade constante nos dois sentidos.
 - **MUV:** posição e velocidade em função do tempo, inclusive quando Aline freia, para e volta.
-- **Queda Livre:** tempo de queda, altura e velocidade, com altura e gravidade configuráveis e dez astros prontos, da Lua ao Sol.
+- **Queda Livre:** tempo de queda, altura e velocidade, com altura e gravidade configuráveis, dez astros prontos, da Lua ao Sol, e um espaço vazio para a gravidade personalizada. Com gravidade negativa, Aline sobe até sair da tela, e os números e os gráficos param no topo da cena.
 - Nas três simulações: animação em tempo real, valores do instante atual, gráficos com a função horária e botões de iniciar, pausar, continuar e reiniciar.
 - Aline pode ser arrastada com o mouse ou o dedo para mudar a posição inicial (MRU e MUV) ou a altura (Queda Livre).
 - As barras cobrem os valores mais comuns; os campos de texto aceitam números de até 1 milhão. A pista cresce sozinha para caber Aline.
@@ -60,7 +60,7 @@ Onde $V_0$ e $S_0$ são velocidade e posição iniciais, $a$ é a aceleração c
 
 ### Queda Livre
 
-Assumindo aceleração vertical constante igual a $g$ (positiva em módulo):
+Assumindo aceleração vertical constante igual a $g$ (positiva para baixo):
 
 - Altura/posição em função do tempo (partindo do repouso vertical inicial $V_{0y}=0$):
   $$H(t) = H_0 - \tfrac{1}{2}g\,t^2$$
@@ -68,8 +68,10 @@ Assumindo aceleração vertical constante igual a $g$ (positiva em módulo):
   $$t = \sqrt{\dfrac{2H}{g}}$$
 - Velocidade ao atingir o solo:
   $$v = g\,t = \sqrt{2gH}$$
+- Com $g$ negativa, as mesmas fórmulas levam Aline para cima. Ela sobe sem parar, e o simulador mede o tempo de $H_0$ até a altura máxima da cena, $H_{\text{máx}}$:
+  $$t = \sqrt{\dfrac{2(H_{\text{máx}} - H_0)}{|g|}}$$
 
-Observação: no simulador, a altura diminui de $H_0$ até 0 e a velocidade aparece em módulo. A resistência do ar não é considerada.
+Observação: no simulador, a velocidade é positiva quando Aline desce e negativa quando ela sobe. A resistência do ar não é considerada.
 
 Valores de $g$ de cada astro:
 

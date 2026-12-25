@@ -8,13 +8,17 @@ import saturn from "@assets/saturn.png";
 import sun from "@assets/sun.png";
 import uranus from "@assets/uranus.png";
 import venus from "@assets/venus.jpeg";
+import whiteRoom from "@assets/white-room.png";
 
-export type Body = {
+export type Place = {
   id: string;
   name: string;
-  gravity: number; // m/s²
   background: string;
   note?: string;
+};
+
+export type Body = Place & {
+  gravity: number; // m/s²
 };
 
 const GAS_NOTE =
@@ -71,3 +75,11 @@ export const BODIES: Body[] = [
     note: "Não tem solo firme: g medido na superfície visível.",
   },
 ];
+
+// espaço branco e vazio, para a gravidade escolhida à mão
+export const CUSTOM: Place = {
+  id: "custom",
+  name: "Gravidade personalizada",
+  background: whiteRoom,
+  note: "Com gravidade negativa, Aline sobe.",
+};

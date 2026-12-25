@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatNumber, formatPolynomial } from "./format";
+import {
+  formatNumber,
+  formatPolynomial,
+  formatReadout,
+  formatTick,
+} from "./format";
 
 describe("formatNumber", () => {
   it("arredonda e usa vírgula", () => {
@@ -14,6 +19,22 @@ describe("formatNumber", () => {
 
   it("nunca mostra -0", () => {
     expect(formatNumber(-0.001)).toBe("0");
+  });
+});
+
+describe("números grandes", () => {
+  it("sobre a animação, perdem as casas decimais", () => {
+    expect(formatReadout(1.5)).toBe("1,50");
+    expect(formatReadout(1.5, 3)).toBe("1,500");
+    expect(formatReadout(-123456.7)).toBe("-123457");
+  });
+
+  it("nos eixos, ficam abreviados", () => {
+    expect(formatTick(17.32)).toBe("17,32");
+    expect(formatTick(1234.5)).toBe("1235");
+    // o Intl separa o número da palavra com um espaço que não quebra a linha
+    expect(formatTick(250000).replace(/\s/, " ")).toBe("250 mil");
+    expect(formatTick(-1000000).replace(/\s/, " ")).toBe("-1 mi");
   });
 });
 

@@ -1,14 +1,17 @@
 // passos fáceis de ler, multiplicados por potências de 10
 const NICE_STEPS = [1, 2, 2.5, 5, 10, 20, 25];
 
-const INTERVALS = 5;
-
-// marcas de um eixo: os dois extremos e valores redondos entre eles.
-// minGap é a menor distância até um extremo, em passos
-export function getTicks(min: number, max: number, minGap = 0.3): number[] {
+// marcas de um eixo: os dois extremos e, entre eles, valores redondos que o dividem
+// em cerca de "intervals" partes. minGap é a menor distância até um extremo, em passos
+export function getTicks(
+  min: number,
+  max: number,
+  intervals = 5,
+  minGap = 0.3,
+): number[] {
   if (max <= min) return [min];
 
-  const idealStep = (max - min) / INTERVALS;
+  const idealStep = (max - min) / intervals;
   const magnitude = 10 ** Math.floor(Math.log10(idealStep));
   const steps = NICE_STEPS.map((step) => step * magnitude).filter(
     (step) => step >= idealStep && step <= idealStep * 2.5,

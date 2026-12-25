@@ -11,7 +11,7 @@ import {
 } from "recharts";
 
 import { getTicks } from "@charts/scale";
-import { formatNumber } from "@utils/format";
+import { formatNumber, formatTick } from "@utils/format";
 
 type Props<Key extends string> = {
   title: string; // função mostrada acima do gráfico, ex.: "S(t) = 10 + 5t"
@@ -46,8 +46,6 @@ const TOOLTIP_STYLE = {
 const TOOLTIP_LABEL_STYLE = { color: "#fff" };
 const TOOLTIP_ITEM_STYLE = { color: "#60a5fa" };
 
-const formatTick = (value: number) => formatNumber(value);
-
 // base dos gráficos em função do tempo (posição, altura e velocidade)
 export function TimeChart<Key extends string>({
   title,
@@ -63,15 +61,22 @@ export function TimeChart<Key extends string>({
     () => ({
       domain: [0, maxTime],
       // lado a lado, os números precisam de mais espaço que empilhados
-      ticks: getTicks(0, maxTime, 0.75),
+      ticks: getTicks(0, maxTime, maxTime < 1000 ? 5 : 2, 0.75),
     }),
     [maxTime],
   );
 
-  const valueAxis = useMemo(
-    () => ({
+  const valueAxis = useMemo(() => {
+    const ticks = getTicks(min, max);
+    const longestTick = Math.max(
+      ...ticks.map((tick) => formatTick(tick).length),
+    );
+
+    return {
       domain: [min, max],
-      ticks: getTicks(min, max),
+      ticks,
+      // números compridos pedem um eixo mais largo, para não cobrir o nome dele
+      width: Math.max(68, 28 + 6.5 * longestTick),
       label: {
         value: `${label} (${unit})`,
         angle: -90,
@@ -81,9 +86,8 @@ export function TimeChart<Key extends string>({
         fill: "#fff",
         fontSize: 14,
       } as const,
-    }),
-    [min, max, label, unit],
-  );
+    };
+  }, [min, max, label, unit]);
 
   return (
     <div className="flex h-72 w-full flex-col lg:h-full">
@@ -107,7 +111,7 @@ export function TimeChart<Key extends string>({
             <YAxis
               stroke="#fff"
               tick={TICK}
-              width={68}
+              width={valueAxis.width}
               type="number"
               domain={valueAxis.domain}
               ticks={valueAxis.ticks}

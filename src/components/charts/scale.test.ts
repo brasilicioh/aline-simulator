@@ -15,6 +15,10 @@ describe("getTicks", () => {
     expect(getTicks(0, 67.97)).toEqual([0, 20, 40, 60, 67.97]);
   });
 
+  it("usa menos marcas quando pedimos menos partes", () => {
+    expect(getTicks(0, 1000000, 2)).toEqual([0, 500000, 1000000]);
+  });
+
   it("funciona com valores negativos e bem pequenos", () => {
     expect(getTicks(-17.32, 0)).toEqual([-17.32, -15, -10, -5, 0]);
     expect(getTicks(0, 0.5)).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5]);

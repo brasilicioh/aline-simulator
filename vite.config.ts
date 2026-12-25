@@ -5,7 +5,6 @@ import { resolve } from "node:path";
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: "/aline-simulator/",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

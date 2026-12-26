@@ -1,3 +1,4 @@
+import { FiExternalLink } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 
 const SIMULATORS = [
@@ -47,7 +48,19 @@ export function MainPage() {
           <hr className="text-white w-[75%] mb-5 md:mb-10" />
         </div>
 
-        <div className="flex h-20 items-start">
+        <div className="flex flex-col items-center gap-1 pb-4">
+          <a
+            href="https://flask-web-development.github.io/2026-ppi-Minigames-Pokemon/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2 rounded-xl px-4 py-1 text-sm text-gray-300 transition hover:bg-zinc-800 hover:text-white active:scale-95 active:bg-blue-900"
+          >
+            <span>
+              Conheça também:{" "}
+              <strong className="text-yellow-300">PokéNewTon</strong>
+            </span>
+            <FiExternalLink aria-hidden="true" />
+          </a>
           <button
             type="button"
             className="rounded-xl px-5 py-2 text-white font-semibold text-xl cursor-pointer transition hover:bg-zinc-800 hover:text-blue-400 active:scale-95 active:bg-blue-900 active:text-white"
